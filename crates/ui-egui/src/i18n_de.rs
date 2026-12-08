@@ -1422,6 +1422,10 @@ pub const DE: &[(&str, &str)] = &[
     ("Harp", "Harfe"),
     ("Accordion", "Akkordeon"),
     ("Glockenspiel", "Glockenspiel"),
+    (
+        "Fetching the default sound MuseScore General (MIT licence) … remove it in the mixer if you do not want it.",
+        "Hole den Standardklang MuseScore General (MIT-Lizenz) … wer ihn nicht möchte, entfernt ihn im Mischpult.",
+    ),
     ("Trumpet in B♭", "Trompete in B"),
     ("Clarinet in B♭", "Klarinette in B"),
     ("Alto Saxophone", "Altsaxofon"),

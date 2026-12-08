@@ -27,7 +27,10 @@ with the score.
 
 ## Better sounds
 
-The built-in sounds need no download. For real instruments, load a **sample library**:
+The desktop app fetches **MuseScore General** (MIT licence, 215 MB) once on its first start, in
+the background: from then on every instrument plays with it. Until it has arrived, and in the
+browser, the built-in sounds play. Don't want it? Remove it in the mixer (✕) — it is not
+fetched again. For other instruments, load a **sample library**:
 
 - *Get free sounds…* downloads free libraries (orchestra, piano …) instrument by instrument or
   all at once. Each library's licence is shown first and must be accepted.

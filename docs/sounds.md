@@ -60,6 +60,10 @@ Downloading works like this:
    app and the command line fetch it, with its licence file, from the MuseScore project's
    download server (ftp.osuosl.org). Browsers may not fetch from that server, so the web version
    opens its download page instead.
+   **It is the default sound of the desktop app**: on the first start ScoreArt fetches it in
+   the background (with its licence and the notice), and *Automatic* then plays every
+   instrument with it. This happens once: remove it in the mixer (✕) and it stays removed;
+   *Get free sounds…* brings it back.
 
 Command line: `scoreart-cli sounds list [LIBRARY]`, `scoreart-cli sounds licence LIBRARY`,
 `scoreart-cli sounds install LIBRARY INSTRUMENT --accept-licence [--dir DIR]`. The licence is

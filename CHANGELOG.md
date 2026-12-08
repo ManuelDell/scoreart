@@ -8,6 +8,8 @@
   sound the same; MusicXML (`<transpose>`) and MuseScore files keep it.
 - **Pan stays put**: saving no longer moved an instrument's pan one step each time; text of
   10 pt and keys with seven sharps or flats come back unchanged.
+- **MuseScore General is the default sound** of the desktop app: fetched once in the background
+  on the first start (MIT licence, notice written); removing it in the mixer is final.
 - **MuseScore General** in *Free sound libraries*: the SoundFont of MuseScore 3 (MIT licence),
   fetched with its licence file on request (desktop and command line; the web version opens its
   download page).

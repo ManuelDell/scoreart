@@ -444,6 +444,12 @@ mod download {
                 for (u, name) in [(licence_url, licence_name), (url, instrument)] {
                     p.file = name.to_string();
                     progress(&p);
+                    // Fetched before (a finished file is renamed from its .part).
+                    let to = dir.join(crate::files::clean(name));
+                    if std::fs::metadata(&to).is_ok_and(|m| m.len() > 0) {
+                        p.files_done += 1;
+                        continue;
+                    }
                     fetch(
                         &agent,
                         u,

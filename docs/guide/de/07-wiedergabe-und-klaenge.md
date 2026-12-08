@@ -29,7 +29,10 @@ Ungleichmäßigkeit. Alles wird mit der Partitur gespeichert.
 
 ## Bessere Klänge
 
-Die eingebauten Klänge brauchen keinen Download. Für echte Instrumente lädst du eine
+Die Desktop-Version holt **MuseScore General** (MIT-Lizenz, 215 MB) beim ersten Start einmal im
+Hintergrund; danach spielt jedes Instrument damit. Bis es da ist, und im Browser, spielen die
+eingebauten Klänge. Wer es nicht möchte, entfernt es im Mischpult (✕) — es wird nicht erneut
+geholt. Für andere Instrumente lädst du eine
 **Klangbibliothek**:
 
 - *Freie Klänge holen…* lädt freie Bibliotheken (Orchester, Klavier …) instrumentweise oder

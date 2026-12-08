@@ -34,16 +34,59 @@ pub struct DownloadQueue {
     pending: std::collections::VecDeque<(&'static Library, &'static str)>,
     /// How many the current batch has in all.
     total: usize,
+    /// The first-start check for the default sound ran.
+    checked_default: bool,
+    /// The batch is the default sound fetched on first start.
+    default_sound: bool,
+}
+
+/// The library fetched as the default sound when ScoreArt first starts.
+pub const DEFAULT_SOUND: &str = "musescore-general";
+/// The setting that records the default sound was fetched once (removing it then is final).
+const DEFAULT_SOUND_SETTING: &str = "default-sound";
+
+/// On the first start where downloads work: fetches MuseScore General (MIT licence) in the
+/// background, so playback sounds like MuseScore without a trip to the catalogue. Done once;
+/// a library the user removes later stays removed.
+fn fetch_default_sound(app: &mut ScoreApp) {
+    // The browser cannot fetch it from MuseScore's server (no cross-origin access).
+    if cfg!(target_arch = "wasm32")
+        || !app.host.can_download()
+        || app.host.load_setting(DEFAULT_SOUND_SETTING).is_some()
+    {
+        return;
+    }
+    let Some(lib) = catalog::find(DEFAULT_SOUND) else {
+        return;
+    };
+    let Some(&inst) = lib.instruments.first() else {
+        return;
+    };
+    app.host.save_setting(DEFAULT_SOUND_SETTING, DEFAULT_SOUND);
+    if installed(app, lib, inst) {
+        return;
+    }
+    app.downloads.pending.push_back((lib, inst));
+    app.downloads.total = app.downloads.pending.len();
+    app.downloads.default_sound = true;
 }
 
 /// Starts the next queued download when the host is free; keeps the frames coming meanwhile.
 pub fn pump(app: &mut ScoreApp, ctx: &egui::Context) {
+    if !app.downloads.checked_default {
+        app.downloads.checked_default = true;
+        fetch_default_sound(app);
+    }
     let busy = app.host.download_status().is_some();
     if !busy {
         if let Some((lib, inst)) = app.downloads.pending.pop_front() {
             app.host.download_sounds(lib, inst);
             let n = app.downloads.total - app.downloads.pending.len();
-            app.session.status = if app.downloads.total > 1 {
+            app.session.status = if app.downloads.default_sound {
+                app.downloads.default_sound = false;
+                t("Fetching the default sound MuseScore General (MIT licence) … remove it in the mixer if you do not want it.")
+                    .to_string()
+            } else if app.downloads.total > 1 {
                 tf(
                     "Downloading {} ({} of {}) …",
                     &[&catalog::instrument_name(inst), &n, &app.downloads.total],
@@ -523,5 +566,69 @@ fn confirm(
     if close {
         st.confirm = None;
         st.accepted = false;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::Host;
+
+    #[derive(Default)]
+    struct Shared {
+        settings: HashMap<String, String>,
+        fetched: Vec<String>,
+    }
+
+    struct FakeHost(Rc<RefCell<Shared>>);
+
+    impl Host for FakeHost {
+        fn request_open(&mut self) {}
+        fn take_opened(&mut self) -> Option<(String, Vec<u8>)> {
+            None
+        }
+        fn save(&mut self, _: &str, _: Vec<u8>, _: bool) -> Option<String> {
+            None
+        }
+        fn can_download(&self) -> bool {
+            true
+        }
+        fn download_sounds(&mut self, library: &'static Library, instrument: &str) {
+            self.0
+                .borrow_mut()
+                .fetched
+                .push(format!("{}/{instrument}", library.id));
+        }
+        fn load_setting(&self, name: &str) -> Option<String> {
+            self.0.borrow().settings.get(name).cloned()
+        }
+        fn save_setting(&mut self, name: &str, value: &str) {
+            self.0.borrow_mut().settings.insert(name.into(), value.into());
+        }
+    }
+
+    fn start(shared: &Rc<RefCell<Shared>>) {
+        let ctx = egui::Context::default();
+        let host = Box::new(FakeHost(shared.clone()));
+        let mut app = ScoreApp::new(&ctx, scoreart_engine::Session::default(), host);
+        pump(&mut app, &ctx);
+        pump(&mut app, &ctx);
+    }
+
+    #[test]
+    fn the_default_sound_is_fetched_on_the_first_start_only() {
+        let shared = Rc::new(RefCell::new(Shared::default()));
+        start(&shared);
+        assert_eq!(
+            shared.borrow().fetched,
+            vec!["musescore-general/MuseScore_General.sf2".to_string()]
+        );
+        // Next start (or after the user removed it): nothing more.
+        start(&shared);
+        assert_eq!(shared.borrow().fetched.len(), 1);
     }
 }
