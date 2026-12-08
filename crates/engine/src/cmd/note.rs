@@ -168,7 +168,7 @@ pub fn commands() -> Vec<CommandSpec> {
                 for n in &mut notes {
                     n.tie = false;
                     if steps != 0 {
-                        n.pitch = n.pitch.transpose_diatonic(steps, key);
+                        n.set_pitch(n.pitch.transpose_diatonic(steps, key));
                     }
                 }
                 s.score
@@ -698,7 +698,7 @@ fn transpose_selection(s: &mut Session, f: impl Fn(Pitch, scoreart_model::KeySig
     if let Some(e) = s.score.event_mut(ev) {
         for (i, n) in e.notes_mut().iter_mut().enumerate() {
             if note.is_none() || note == Some(i) {
-                n.pitch = f(n.pitch, key);
+                n.set_pitch(f(n.pitch, key));
                 last = Some(n.pitch);
             }
         }

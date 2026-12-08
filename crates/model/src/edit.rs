@@ -400,7 +400,7 @@ impl Score {
                     for v in &mut sm.voices {
                         for e in &mut v.events {
                             for n in e.notes_mut() {
-                                n.pitch = n.pitch.transpose_chromatic(semitones, key);
+                                n.set_pitch(n.pitch.transpose_chromatic(semitones, key));
                             }
                         }
                     }

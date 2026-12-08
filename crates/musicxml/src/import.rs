@@ -54,6 +54,9 @@ enum Family {
 }
 
 /// A note or rest as read, before it is placed into voices.
+/// A staff and, when a direction names one, the voice its mark belongs to.
+type Sv = (usize, Option<u32>);
+
 struct Raw {
     staff: usize,
     voice: u32,
@@ -163,7 +166,10 @@ pub fn read(root: &Element) -> Result<Score, Error> {
     if score.parts.is_empty() {
         return Err(Error::Invalid("no parts".into()));
     }
-    if let Some(last) = score.measures.last_mut()
+    // Other programs end with a final barline without writing one; ScoreArt writes it, so a
+    // regular barline at the end of its own files was chosen.
+    if !ours
+        && let Some(last) = score.measures.last_mut()
         && last.barline == Barline::Regular
     {
         last.barline = Barline::Final;
@@ -352,6 +358,23 @@ fn read_layout(root: &Element, score: &mut Score, ours: bool) {
         if let Some(p) = n(&v, "part").and_then(|p| score.parts.get_mut(p)) {
             if let Some(h) = v.get("hide_empty").and_then(|h| h.as_array()) {
                 p.hide_empty = h.iter().take(64).map(|x| x.as_bool().unwrap_or(false)).collect();
+            }
+            for c in v
+                .get("change_abbreviations")
+                .and_then(|c| c.as_array())
+                .into_iter()
+                .flatten()
+            {
+                if let (Some(m), Some(a)) = (
+                    c.get(0).and_then(|m| m.as_u64()),
+                    c.get(1).and_then(|a| a.as_str()),
+                ) && let Some(ch) = p
+                    .measures
+                    .get_mut(m as usize)
+                    .and_then(|pm| pm.instrument_change.as_mut())
+                {
+                    ch.abbreviation = clip(a);
+                }
             }
             if let Some(h) = v.get("harmony") {
                 let d = scoreart_model::HarmonySound::default();
@@ -980,14 +1003,15 @@ fn read_part(
         }
         let mut raws: Vec<Raw> = Vec::new();
         let mut clef_changes: BTreeMap<usize, Clef> = BTreeMap::new();
-        let mut pending_dyn: Vec<(usize, u64, Dynamic, Option<Placement>)> = Vec::new();
-        let mut pending_text: Vec<(usize, u64, String, bool)> = Vec::new(); // (staff, t, text, is_chord_symbol)
+        // Marks waiting for their note: ((staff, the voice the direction names), time, …).
+        let mut pending_dyn: Vec<(Sv, u64, Dynamic, Option<Placement>)> = Vec::new();
+        let mut pending_text: Vec<(Sv, u64, String, bool)> = Vec::new(); // (staff and voice, t, text, is_chord_symbol)
         let mut instrument_change: Option<InstrumentChange> = None;
         // Moved staff texts: (staff, time, placement).
-        let mut pending_place: Vec<(usize, u64, Placement)> = Vec::new();
-        let mut pending_size: Vec<(usize, u64, u8)> = Vec::new();
-        let mut pending_chord_place: Vec<(usize, u64, Placement)> = Vec::new();
-        let mut dir_marks: Vec<(usize, u64, DirMark)> = Vec::new();
+        let mut pending_place: Vec<(Sv, u64, Placement)> = Vec::new();
+        let mut pending_size: Vec<(Sv, u64, u8)> = Vec::new();
+        let mut pending_chord_place: Vec<(Sv, u64, Placement)> = Vec::new();
+        let mut dir_marks: Vec<(Sv, u64, DirMark)> = Vec::new();
         let mut graces: HashMap<(usize, u32), Vec<Grace>> = HashMap::new();
         let mut t: u64 = 0;
         let mut last_onset: u64 = 0;
@@ -1401,14 +1425,19 @@ fn read_part(
                 "harmony" => {
                     let staff = c.child_num("staff").map(|s| (s as usize).max(1) - 1).unwrap_or(0);
                     if let Some(text) = harmony_text(c) {
-                        pending_text.push((staff, t, text, true));
+                        pending_text.push(((staff, None), t, text, true));
                         if let Some(p) = placement_attrs(&Element::default(), c) {
-                            pending_chord_place.push((staff, t, p));
+                            pending_chord_place.push(((staff, None), t, p));
                         }
                     }
                 }
                 "direction" => {
                     let staff = c.child_num("staff").map(|s| (s as usize).max(1) - 1).unwrap_or(0);
+                    // The voice the direction belongs to, when it says.
+                    let sv: Sv = (
+                        staff,
+                        c.child_text("voice").and_then(|v| v.trim().parse::<u32>().ok()),
+                    );
                     // <offset>: the direction sits this many divisions before or after here.
                     let at = match c.child_num("offset") {
                         Some(o) if o.is_finite() => {
@@ -1438,7 +1467,7 @@ fn read_part(
                                             d.name.clone()
                                         };
                                         if let Some(dy) = Dynamic::from_id(&id) {
-                                            pending_dyn.push((staff, at, dy, moved));
+                                            pending_dyn.push((sv, at, dy, moved));
                                         }
                                     }
                                 }
@@ -1509,7 +1538,7 @@ fn read_part(
                                     let key = format!("wedge{}", k.attr("number").unwrap_or("1"));
                                     match k.attr("type") {
                                         Some("crescendo") => dir_marks.push((
-                                            staff,
+                                            sv,
                                             at,
                                             DirMark::Start {
                                                 key,
@@ -1519,7 +1548,7 @@ fn read_part(
                                             },
                                         )),
                                         Some("diminuendo") => dir_marks.push((
-                                            staff,
+                                            sv,
                                             at,
                                             DirMark::Start {
                                                 key,
@@ -1529,7 +1558,7 @@ fn read_part(
                                             },
                                         )),
                                         Some("stop") => dir_marks.push((
-                                            staff,
+                                            sv,
                                             at,
                                             DirMark::Stop {
                                                 key,
@@ -1551,7 +1580,7 @@ fn read_part(
                                     match k.attr("type") {
                                         // "down": the notes are printed lower than they sound → 8va.
                                         Some("down") => dir_marks.push((
-                                            staff,
+                                            sv,
                                             at,
                                             DirMark::Start {
                                                 key,
@@ -1561,7 +1590,7 @@ fn read_part(
                                             },
                                         )),
                                         Some("up") => dir_marks.push((
-                                            staff,
+                                            sv,
                                             at,
                                             DirMark::Start {
                                                 key,
@@ -1571,7 +1600,7 @@ fn read_part(
                                             },
                                         )),
                                         Some("stop") => dir_marks.push((
-                                            staff,
+                                            sv,
                                             at,
                                             DirMark::Stop {
                                                 key,
@@ -1585,7 +1614,7 @@ fn read_part(
                                     let key = "pedal".to_string();
                                     match k.attr("type") {
                                         Some("start") => dir_marks.push((
-                                            staff,
+                                            sv,
                                             at,
                                             DirMark::Start {
                                                 key,
@@ -1595,7 +1624,7 @@ fn read_part(
                                             },
                                         )),
                                         Some("stop") => dir_marks.push((
-                                            staff,
+                                            sv,
                                             at,
                                             DirMark::Stop {
                                                 key,
@@ -1625,7 +1654,7 @@ fn read_part(
                                             if let Some(kind) = kind {
                                                 words_here = None;
                                                 dir_marks.push((
-                                                    staff,
+                                                    sv,
                                                     at,
                                                     DirMark::Start {
                                                         key,
@@ -1637,7 +1666,7 @@ fn read_part(
                                             }
                                         }
                                         Some("stop") => dir_marks.push((
-                                            staff,
+                                            sv,
                                             at,
                                             DirMark::Stop {
                                                 key,
@@ -1713,12 +1742,12 @@ fn read_part(
                             }
                         } else {
                             if let Some(p) = words_place {
-                                pending_place.push((staff, at, p));
+                                pending_place.push((sv, at, p));
                             }
                             if let Some(z) = words_size {
-                                pending_size.push((staff, at, z));
+                                pending_size.push((sv, at, z));
                             }
-                            pending_text.push((staff, at, w, false));
+                            pending_text.push((sv, at, w, false));
                         }
                     }
                 }
@@ -1784,12 +1813,13 @@ fn read_part(
         }
 
         // Attach dynamics and texts to the event that starts at (or right after) their position.
-        let target = |raws: &mut Vec<Raw>, staff: usize, at: u64| -> Option<usize> {
+        let target = |raws: &mut Vec<Raw>, (staff, voice): Sv, at: u64| -> Option<usize> {
             let s = staff.min(staves - 1);
             raws.iter()
                 .enumerate()
                 .filter(|(_, r)| r.staff == s && r.onset >= at)
-                .min_by_key(|(_, r)| (r.onset, r.voice))
+                // The voice it names first, at the time; else the lowest voice there.
+                .min_by_key(|(_, r)| (r.onset, voice.is_some_and(|v| v != r.voice), r.voice))
                 .map(|(i, _)| i)
                 .or_else(|| {
                     raws.iter()
@@ -1986,15 +2016,25 @@ fn read_part(
                 open_note.insert((s, v, *fam, num.clone()), (*kind, here, *dy));
             }
         }
-        // Lines from directions, anchored to voice 1 of their staff.
-        for (staff, at, mark) in dir_marks {
+        // Lines from directions, anchored to the voice they name (else voice 1) of their staff.
+        for ((staff, xml_voice), at, mark) in dir_marks {
             let s = staff.min(staves - 1);
-            let onsets: Vec<u32> = pm
-                .staves
-                .get(s)
-                .and_then(|sm| sm.voices.first())
-                .map(|v| v.onsets())
-                .unwrap_or_default();
+            // The voice's place among the staff's voices of this measure, as they were built.
+            let named = xml_voice.and_then(|vn| {
+                let mut numbers: Vec<u32> = raws.iter().filter(|r| r.staff == s).map(|r| r.voice).collect();
+                numbers.sort_unstable();
+                numbers.dedup();
+                numbers.iter().position(|n| *n == vn)
+            });
+            let voice_of = |vi: usize| -> Vec<u32> {
+                pm.staves
+                    .get(s)
+                    .and_then(|sm| sm.voices.get(vi).or(sm.voices.first()))
+                    .map(|v| v.onsets())
+                    .unwrap_or_default()
+            };
+            let vi = named.unwrap_or(0);
+            let onsets: Vec<u32> = voice_of(vi);
             let at32 = at.min(u64::from(u32::MAX)) as u32;
             match mark {
                 DirMark::Start {
@@ -2010,7 +2050,7 @@ fn read_part(
                         .copied()
                         .min_by_key(|o| (o.abs_diff(at32), u32::MAX - *o))
                         .unwrap_or(0);
-                    open_dir.insert((s, key), (kind, 0, Anchor { measure: mi, tick }, dy, spread));
+                    open_dir.insert((s, key), (kind, vi, Anchor { measure: mi, tick }, dy, spread));
                 }
                 DirMark::Stop {
                     key,

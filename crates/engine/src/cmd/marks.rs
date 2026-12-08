@@ -304,6 +304,10 @@ pub fn commands() -> Vec<CommandSpec> {
                     && let Some(e) = s.score.event_mut(ev)
                 {
                     e.chord_symbol = if t.is_empty() { None } else { Some(clip(&t)) };
+                    // Removed: its place by hand goes with it.
+                    if e.chord_symbol.is_none() {
+                        e.chord_place = None;
+                    }
                 }
                 Ok(Value::Null)
             },
@@ -322,6 +326,10 @@ pub fn commands() -> Vec<CommandSpec> {
                     && let Some(e) = s.score.event_mut(ev)
                 {
                     e.text = if t.is_empty() { None } else { Some(clip(&t)) };
+                    if e.text.is_none() {
+                        e.text_place = None;
+                        e.text_size = None;
+                    }
                 }
                 Ok(Value::Null)
             },
@@ -349,6 +357,16 @@ pub fn commands() -> Vec<CommandSpec> {
                 let Some(e) = s.score.event_mut(ev) else {
                     return Ok(Value::Null);
                 };
+                // Only a mark the note has can be moved.
+                let has = match kind {
+                    "text" => e.text.is_some(),
+                    "dynamic" => e.dynamic.is_some(),
+                    "chord" => e.chord_symbol.is_some(),
+                    _ => true,
+                };
+                if !has && !reset {
+                    return Err(Error::Param(format!("the note has no {kind} to move")));
+                }
                 match kind {
                     "text" => {
                         let below = p

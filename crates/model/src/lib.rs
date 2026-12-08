@@ -257,6 +257,15 @@ impl Note {
             fingering: None,
         }
     }
+
+    /// Gives the note another pitch; an accidental forced to show stays shown, as the new
+    /// pitch's own (a courtesy natural on a note that becomes G♯ shows ♯).
+    pub fn set_pitch(&mut self, p: Pitch) {
+        self.pitch = p;
+        if self.forced.is_some() {
+            self.forced = Some(Accidental::from_alter(p.alter));
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1616,6 +1625,26 @@ impl Score {
             }
             true
         });
+        // A slur or glissando from a note to the same note (its notes in between deleted)
+        // joins nothing.
+        let onset_at = |sc: &Score, sp: &Spanner, a: Anchor| -> Option<u32> {
+            let v = sc.voice(sp.part, sp.staff, a.measure, sp.voice)?;
+            v.onsets().into_iter().filter(|o| *o <= a.tick).max()
+        };
+        let collapsed: Vec<bool> = self
+            .spanners
+            .iter()
+            .map(|sp| {
+                matches!(
+                    sp.kind,
+                    SpannerKind::Slur | SpannerKind::Glissando | SpannerKind::WavyGlissando
+                ) && sp.start.measure == sp.end.measure
+                    && onset_at(self, sp, sp.start).is_some()
+                    && onset_at(self, sp, sp.start) == onset_at(self, sp, sp.end)
+            })
+            .collect();
+        let mut k = collapsed.iter();
+        self.spanners.retain(|_| !k.next().copied().unwrap_or(false));
         let mut seen = std::collections::HashSet::new();
         self.spanners.retain(|sp| seen.insert(*sp));
         // A canonical order, so equal scores compare equal whatever order lines were added in.

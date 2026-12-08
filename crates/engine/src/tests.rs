@@ -2143,3 +2143,134 @@ fn chord_symbols_move_by_hand() {
         .unwrap();
     assert_eq!(s.score.event(e).unwrap().chord_place, None);
 }
+
+/// What a session of editing leaves survives saving: marks of a second voice stay in it, a
+/// hairpin whose last note was deleted, a courtesy accidental after transposing, a regular
+/// barline at the end, the short name of an instrument change.
+#[test]
+fn edits_survive_saving() {
+    let mut s = Session::default();
+    let ev = |m: usize, i: usize| json!({ "part": 0, "staff": 0, "voice": 0, "measure": m, "index": i });
+    // A second voice with a dynamic, a text and a hairpin.
+    s.execute("select.event", &ev(1, 0)).unwrap();
+    s.execute("input.toggle", &json!({})).unwrap();
+    s.execute("input.voice", &json!({ "voice": 2 })).unwrap();
+    s.execute(
+        "cursor.set",
+        &json!({ "part": 0, "staff": 0, "measure": 1, "tick": 0, "voice": 1 }),
+    )
+    .unwrap();
+    s.execute("input.duration", &json!({ "value": "half" })).unwrap();
+    s.execute("note.enter", &json!({ "step": "c", "octave": 4 }))
+        .unwrap();
+    s.execute("note.enter", &json!({ "step": "d", "octave": 4 }))
+        .unwrap();
+    s.execute("input.toggle", &json!({})).unwrap();
+    s.execute(
+        "select.event",
+        &json!({ "part": 0, "staff": 0, "voice": 1, "measure": 1, "index": 0 }),
+    )
+    .unwrap();
+    s.execute("note.dynamic", &json!({ "type": "pp" })).unwrap();
+    s.execute("note.text", &json!({ "text": "dolce" })).unwrap();
+    s.execute("line.add", &json!({ "type": "crescendo" })).unwrap();
+    // Moving a mark the note does not have is refused (no stray place is kept).
+    s.execute("select.event", &ev(2, 0)).unwrap();
+    assert!(
+        s.execute("note.place", &json!({ "kind": "chord", "dx": 1, "dy": -1 }))
+            .is_err()
+    );
+    // A hairpin in voice 1 whose last note becomes part of a rest.
+    s.execute("select.event", &ev(2, 0)).unwrap();
+    s.execute(
+        "select.event",
+        &json!({ "part": 0, "staff": 0, "voice": 0, "measure": 2, "index": 2, "extend": true }),
+    )
+    .unwrap();
+    s.execute("line.add", &json!({ "type": "diminuendo" })).unwrap();
+    s.execute("select.event", &ev(2, 2)).unwrap();
+    s.execute("note.delete", &json!({})).unwrap();
+    // A courtesy natural, then everything a semitone up: it shows the new accidental.
+    // (Courtesy accidentals come from imported files.)
+    if let Some(n) = s
+        .score
+        .voice_mut(0, 0, 3, 0)
+        .and_then(|v| v.events.first_mut())
+        .and_then(|e| e.notes_mut().first_mut())
+    {
+        n.forced = Some(scoreart_model::Accidental::from_alter(n.pitch.alter));
+    }
+    s.execute("score.transpose", &json!({ "semitones": 1 })).unwrap();
+    // A regular barline at the end.
+    let last = s.score.measures.len() - 1;
+    s.execute(
+        "select.measure",
+        &json!({ "part": 0, "staff": 0, "measure": last }),
+    )
+    .unwrap();
+    s.execute("measure.barline", &json!({ "type": "regular" }))
+        .unwrap();
+    // An instrument change with its short name.
+    s.execute(
+        "measure.instrument-change",
+        &json!({ "instrument": "flute", "part": 0, "measure": 4 }),
+    )
+    .unwrap();
+
+    let forced = |sc: &scoreart_model::Score| {
+        sc.voice(0, 0, 3, 0).unwrap().events[0]
+            .notes()
+            .first()
+            .and_then(|n| n.forced)
+    };
+    let pitch_alter = s.score.voice(0, 0, 3, 0).unwrap().events[0].notes()[0]
+        .pitch
+        .alter;
+    assert_eq!(
+        forced(&s.score),
+        Some(scoreart_model::Accidental::from_alter(pitch_alter))
+    );
+    let xml = scoreart_musicxml::to_string(&s.score);
+    let back = scoreart_musicxml::from_str(&xml).unwrap();
+    let second = &back.voice(0, 0, 1, 1).expect("the second voice").events[0];
+    assert_eq!(
+        second.dynamic,
+        Some(scoreart_model::Dynamic::from_id("pp").unwrap())
+    );
+    assert_eq!(second.text.as_deref(), Some("dolce"));
+    assert!(
+        back.voice(0, 0, 1, 0)
+            .unwrap()
+            .events
+            .iter()
+            .all(|e| e.dynamic.is_none() && e.text.is_none())
+    );
+    let kinds = |sc: &scoreart_model::Score| {
+        let mut k: Vec<(String, usize)> = sc
+            .spanners
+            .iter()
+            .map(|x| (x.kind.id().to_string(), x.voice))
+            .collect();
+        k.sort();
+        k
+    };
+    assert_eq!(kinds(&back), kinds(&s.score), "every line kept, in its voice");
+    assert_eq!(forced(&back), forced(&s.score));
+    assert_eq!(back.measures[last].barline, scoreart_model::Barline::Regular);
+    assert_eq!(
+        back.parts[0].measures[4]
+            .instrument_change
+            .as_ref()
+            .map(|c| c.abbreviation.clone()),
+        s.score.parts[0].measures[4]
+            .instrument_change
+            .as_ref()
+            .map(|c| c.abbreviation.clone())
+    );
+    assert!(
+        s.score.parts[0].measures[4]
+            .instrument_change
+            .as_ref()
+            .is_some_and(|c| !c.abbreviation.is_empty())
+    );
+}

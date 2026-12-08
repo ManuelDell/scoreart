@@ -90,16 +90,42 @@ fn lines_of(score: &Score, part: usize) -> Lines<'_> {
         let c = count.entry(family).or_insert(0);
         let number = *c % 6 + 1;
         *c += 1;
+        // Written where a note of the voice starts: an end that edits left between notes (or in
+        // a voice that is gone) goes to the note sounding there, so the line is never lost.
+        let (sv, st) = snap(score, sp, sp.start.measure, sp.start.tick);
+        let (ev, et) = snap(score, sp, sp.end.measure, sp.end.tick);
         l.starts
-            .entry((sp.staff, sp.voice, sp.start.measure, sp.start.tick))
+            .entry((sp.staff, sv, sp.start.measure, st))
             .or_default()
             .push((sp, number));
         l.stops
-            .entry((sp.staff, sp.voice, sp.end.measure, sp.end.tick))
+            .entry((sp.staff, ev, sp.end.measure, et))
             .or_default()
             .push((sp, number));
     }
     l
+}
+
+/// The voice and onset of the event sounding at `tick` in a line's voice (else the first voice
+/// with notes) of its staff and `measure`.
+fn snap(score: &Score, sp: &Spanner, measure: usize, tick: u32) -> (usize, u32) {
+    let Some(sm) = score.staff_measure(sp.part, sp.staff, measure) else {
+        return (sp.voice, tick);
+    };
+    let voice = if sm.voices.get(sp.voice).is_some_and(|v| !v.events.is_empty()) {
+        sp.voice
+    } else {
+        sm.voices
+            .iter()
+            .position(|v| !v.events.is_empty())
+            .unwrap_or(sp.voice)
+    };
+    let onset = sm
+        .voices
+        .get(voice)
+        .map(|v| v.onsets().into_iter().filter(|o| *o <= tick).max().unwrap_or(0))
+        .unwrap_or(tick);
+    (voice, onset)
 }
 
 /// A hairpin opened wider or narrower: ` spread="…"` (tenths), on its open end.
@@ -121,23 +147,44 @@ fn rel_y(sp: &Spanner) -> String {
 }
 
 fn direction(x: &mut String, placement: &str, body: &str, staff: Option<usize>, extra: &str) {
+    direction_in(x, placement, body, None, staff, extra);
+}
+
+/// A direction that belongs to a note of `voice` (a dynamic or text of a second voice stays
+/// with its voice).
+fn direction_in(
+    x: &mut String,
+    placement: &str,
+    body: &str,
+    voice: Option<usize>,
+    staff: Option<usize>,
+    extra: &str,
+) {
+    let voice_el = voice.map(|v| format!("<voice>{v}</voice>")).unwrap_or_default();
     let staff_el = staff.map(|s| format!("<staff>{s}</staff>")).unwrap_or_default();
     let _ = writeln!(
         x,
-        "      <direction placement=\"{placement}\"{extra}><direction-type>{body}</direction-type>{staff_el}</direction>"
+        "      <direction placement=\"{placement}\"{extra}><direction-type>{body}</direction-type>{voice_el}{staff_el}</direction>"
     );
 }
 
-fn line_start_direction(x: &mut String, sp: &Spanner, number: usize, staff: Option<usize>) {
+fn line_start_direction(
+    x: &mut String,
+    sp: &Spanner,
+    number: usize,
+    voice: Option<usize>,
+    staff: Option<usize>,
+) {
     match sp.kind {
-        SpannerKind::Crescendo => direction(
+        SpannerKind::Crescendo => direction_in(
             x,
             "below",
             &format!("<wedge type=\"crescendo\" number=\"{number}\"{}/>", rel_y(sp)),
+            voice,
             staff,
             "",
         ),
-        SpannerKind::Diminuendo => direction(
+        SpannerKind::Diminuendo => direction_in(
             x,
             "below",
             &format!(
@@ -145,6 +192,7 @@ fn line_start_direction(x: &mut String, sp: &Spanner, number: usize, staff: Opti
                 rel_y(sp),
                 spread(sp)
             ),
+            voice,
             staff,
             "",
         ),
@@ -155,21 +203,23 @@ fn line_start_direction(x: &mut String, sp: &Spanner, number: usize, staff: Opti
                 _ => 8,
             };
             let (ty, place) = if o > 0 { ("down", "above") } else { ("up", "below") };
-            direction(
+            direction_in(
                 x,
                 place,
                 &format!(
                     "<octave-shift type=\"{ty}\" size=\"{size}\" number=\"{number}\"{}/>",
                     rel_y(sp)
                 ),
+                voice,
                 staff,
                 "",
             );
         }
-        SpannerKind::Pedal => direction(
+        SpannerKind::Pedal => direction_in(
             x,
             "below",
             &format!("<pedal type=\"start\" line=\"no\"{}/>", rel_y(sp)),
+            voice,
             staff,
             "",
         ),
@@ -185,8 +235,9 @@ fn line_start_direction(x: &mut String, sp: &Spanner, number: usize, staff: Opti
             };
             let _ = writeln!(
                 x,
-                "      <direction placement=\"{place}\"><direction-type><words>{word}</words></direction-type><direction-type><dashes type=\"start\" number=\"{number}\"{}/></direction-type>{}</direction>",
+                "      <direction placement=\"{place}\"><direction-type><words>{word}</words></direction-type><direction-type><dashes type=\"start\" number=\"{number}\"{}/></direction-type>{}{}</direction>",
                 rel_y(sp),
+                voice.map(|v| format!("<voice>{v}</voice>")).unwrap_or_default(),
                 staff.map(|s| format!("<staff>{s}</staff>")).unwrap_or_default()
             );
         }
@@ -194,9 +245,15 @@ fn line_start_direction(x: &mut String, sp: &Spanner, number: usize, staff: Opti
     }
 }
 
-fn line_stop_direction(x: &mut String, sp: &Spanner, number: usize, staff: Option<usize>) {
+fn line_stop_direction(
+    x: &mut String,
+    sp: &Spanner,
+    number: usize,
+    voice: Option<usize>,
+    staff: Option<usize>,
+) {
     match sp.kind {
-        SpannerKind::Crescendo | SpannerKind::Diminuendo => direction(
+        SpannerKind::Crescendo | SpannerKind::Diminuendo => direction_in(
             x,
             "below",
             &format!(
@@ -207,6 +264,7 @@ fn line_stop_direction(x: &mut String, sp: &Spanner, number: usize, staff: Optio
                     String::new()
                 }
             ),
+            voice,
             staff,
             "",
         ),
@@ -216,10 +274,11 @@ fn line_stop_direction(x: &mut String, sp: &Spanner, number: usize, staff: Optio
                 3 => 22,
                 _ => 8,
             };
-            direction(
+            direction_in(
                 x,
                 "above",
                 &format!("<octave-shift type=\"stop\" size=\"{size}\" number=\"{number}\"/>"),
+                voice,
                 staff,
                 "",
             );
@@ -228,10 +287,11 @@ fn line_stop_direction(x: &mut String, sp: &Spanner, number: usize, staff: Optio
         SpannerKind::CrescendoLine
         | SpannerKind::DiminuendoLine
         | SpannerKind::LetRing
-        | SpannerKind::PalmMute => direction(
+        | SpannerKind::PalmMute => direction_in(
             x,
             "below",
             &format!("<dashes type=\"stop\" number=\"{number}\"/>"),
+            voice,
             staff,
             "",
         ),
@@ -467,12 +527,29 @@ pub fn write_laid_out(score: &Score, starts: &[(usize, bool)]) -> String {
         .parts
         .iter()
         .enumerate()
-        .filter(|(_, p)| !p.hide_empty.is_empty() || p.harmony != scoreart_model::HarmonySound::default())
+        .filter(|(_, p)| {
+            !p.hide_empty.is_empty()
+                || p.harmony != scoreart_model::HarmonySound::default()
+                || p.measures.iter().any(|m| m.instrument_change.as_ref().is_some_and(|c| !c.abbreviation.is_empty()))
+        })
         .map(|(pi, p)| {
+            // Short names of instrument changes ("Fl."): MusicXML has no place for them.
+            let changes: Vec<serde_json::Value> = p
+                .measures
+                .iter()
+                .enumerate()
+                .filter_map(|(m, pm)| {
+                    pm.instrument_change
+                        .as_ref()
+                        .filter(|c| !c.abbreviation.is_empty())
+                        .map(|c| serde_json::json!([m, c.abbreviation]))
+                })
+                .collect();
             serde_json::json!({
                 "part": pi,
                 "hide_empty": p.hide_empty,
                 "harmony": { "play": p.harmony.play, "program": p.harmony.program, "volume": p.harmony.volume },
+                "change_abbreviations": changes,
             })
         })
         .collect();
@@ -738,7 +815,7 @@ pub fn write_laid_out(score: &Score, starts: &[(usize, bool)]) -> String {
                         let starts = lines.starts.get(&key).cloned().unwrap_or_default();
                         let stops = lines.stops.get(&key).cloned().unwrap_or_default();
                         for (sp, n) in starts.iter().filter(|(sp, _)| !on_note(sp.kind)) {
-                            line_start_direction(&mut x, sp, *n, staff_no);
+                            line_start_direction(&mut x, sp, *n, Some(number), staff_no);
                         }
                         let tie_stops = tied.remove(&(s, v)).unwrap_or_default();
                         write_event(
@@ -752,7 +829,7 @@ pub fn write_laid_out(score: &Score, starts: &[(usize, bool)]) -> String {
                             &stops,
                         );
                         for (sp, n) in stops.iter().filter(|(sp, _)| !on_note(sp.kind)) {
-                            line_stop_direction(&mut x, sp, *n, staff_no);
+                            line_stop_direction(&mut x, sp, *n, Some(number), staff_no);
                         }
                         let tie_starts: Vec<_> =
                             e.notes().iter().filter(|n| n.tie).map(|n| n.pitch).collect();
@@ -1032,11 +1109,11 @@ fn write_event(
         } else {
             "below"
         };
-        direction(x, side, &body, staff, "");
+        direction_in(x, side, &body, Some(voice), staff, "");
     }
     if let Some(t) = &e.text {
         let (placement, rel) = place_attrs(e.text_place);
-        direction(
+        direction_in(
             x,
             placement,
             &format!(
@@ -1048,6 +1125,7 @@ fn write_event(
                     .unwrap_or_default(),
                 align = e.text_place.map(words_align).unwrap_or_default()
             ),
+            Some(voice),
             staff,
             "",
         );
