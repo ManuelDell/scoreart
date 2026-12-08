@@ -519,8 +519,30 @@ impl ScoreApp {
             return;
         }
         let events = ctx.input(|i| i.events.clone());
+        // Copy, cut and paste arrive as clipboard events (and on some platforms also as keys):
+        // each once.
+        let clip_event = |want: fn(&egui::Event) -> bool| events.iter().any(want);
+        let (copy_ev, cut_ev, paste_ev) = (
+            clip_event(|e| matches!(e, egui::Event::Copy)),
+            clip_event(|e| matches!(e, egui::Event::Cut)),
+            clip_event(|e| matches!(e, egui::Event::Paste(_))),
+        );
         for ev in events {
             match ev {
+                egui::Event::Copy => self.copy(ctx, false),
+                egui::Event::Cut => self.copy(ctx, true),
+                egui::Event::Paste(_) => self.run("edit.paste", json!({})),
+                egui::Event::Key {
+                    key: k @ (Key::C | Key::X | Key::V),
+                    pressed: true,
+                    modifiers: m,
+                    ..
+                } if m.command && !m.shift && !m.alt => match k {
+                    Key::C if !copy_ev => self.copy(ctx, false),
+                    Key::X if !cut_ev => self.copy(ctx, true),
+                    Key::V if !paste_ev => self.run("edit.paste", json!({})),
+                    _ => {}
+                },
                 egui::Event::Key {
                     key,
                     pressed: true,
@@ -532,6 +554,17 @@ impl ScoreApp {
                 egui::Event::Text(t) if t == ">" => self.run("line.add", json!({ "type": "diminuendo" })),
                 _ => {}
             }
+        }
+    }
+
+    /// Copies (or cuts) the selection into ScoreArt's clipboard. A line of text goes to the
+    /// system clipboard too, so that pasting is offered again (some platforms only report a
+    /// paste when it holds text).
+    fn copy(&mut self, ctx: &egui::Context, cut: bool) {
+        let id = if cut { "edit.cut" } else { "edit.copy" };
+        self.run(id, json!({}));
+        if self.session.clipboard.is_some() {
+            ctx.copy_text(crate::i18n::t("Notes copied in ScoreArt").to_string());
         }
     }
 

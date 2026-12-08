@@ -54,6 +54,11 @@ lyrics of the selected note and the verse you are writing; a note can carry seve
 Click a note, or click an empty spot of a measure to select the whole measure. `Shift+click`
 or `Shift+→` extends the selection to a range. `Del` deletes what is selected.
 
+`Ctrl+C` copies the selected notes or measures — with their lyrics, chord symbols, dynamics,
+marks and the slurs and hairpins inside — and `Ctrl+V` writes them from the selected note or
+measure on, replacing what is there (measures are added at the end when needed). `Ctrl+X` cuts:
+the notes become rests. Copied notes can be pasted into another score you open.
+
 ## Measures
 
 The *Measures* tab adds, inserts and deletes measures, changes **clefs, keys and time

@@ -1422,4 +1422,22 @@ pub const DE: &[(&str, &str)] = &[
     ("Harp", "Harfe"),
     ("Accordion", "Akkordeon"),
     ("Glockenspiel", "Glockenspiel"),
+    ("Notes copied in ScoreArt", "Noten in ScoreArt kopiert"),
+    ("Copy", "Kopieren"),
+    ("Cut", "Ausschneiden"),
+    ("Paste", "Einfügen"),
+    (
+        "select notes or measures first",
+        "erst Noten oder Takte auswählen",
+    ),
+    ("nothing copied yet", "noch nichts kopiert"),
+    (
+        "select where to paste first",
+        "erst auswählen, wohin eingefügt wird",
+    ),
+    ("nothing to copy", "nichts zu kopieren"),
+    (
+        "Select notes or measures first",
+        "Erst Noten oder Takte auswählen",
+    ),
 ];

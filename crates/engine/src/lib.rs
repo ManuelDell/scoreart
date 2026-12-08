@@ -144,6 +144,8 @@ pub struct Session {
     pub modified: Option<u64>,
     /// A PDF shown next to the score (not part of the score).
     pub reference: Option<Arc<Reference>>,
+    /// What was copied (kept when another score is opened, to paste into it).
+    pub clipboard: Option<cmd::Clip>,
     undo: Vec<Score>,
     redo: Vec<Score>,
     layout: Option<(u64, scoreart_model::DocInfo, std::sync::Arc<Layout>)>,
@@ -177,6 +179,7 @@ impl Session {
             file_path: String::new(),
             modified: None,
             reference: None,
+            clipboard: None,
             undo: Vec::new(),
             redo: Vec::new(),
             layout: None,
@@ -395,6 +398,7 @@ impl Session {
             sounds: std::mem::take(&mut self.sounds),
             clock: self.clock,
             date_style: self.date_style,
+            clipboard: self.clipboard.take(),
             ..Session::new(score)
         };
         let lower = self.file_name.to_ascii_lowercase();
@@ -434,6 +438,7 @@ impl Session {
             sounds: std::mem::take(&mut self.sounds),
             clock: self.clock,
             date_style: self.date_style,
+            clipboard: self.clipboard.take(),
             ..Session::new(rec.score)
         };
         self.dirty = true;
@@ -461,8 +466,6 @@ impl Session {
         Ok(())
     }
 
-    /// Serialises the score in the format given by `name`'s extension. MusicXML carries the
-    /// lines and pages of the page view, so other programs show the same layout.
     /// The name to save or export under, without extension: the file's own, or — for a score
     /// never saved ("Untitled") — its title, made safe for file systems.
     pub fn suggested_stem(&self) -> String {
@@ -497,6 +500,8 @@ impl Session {
         }
     }
 
+    /// Serialises the score in the format given by `name`'s extension. MusicXML carries the
+    /// lines and pages of the page view, so other programs show the same layout.
     pub fn save_bytes(&self, name: &str) -> Result<Vec<u8>> {
         match Format::from_name(name) {
             Some(Format::MusicXml) => Ok(scoreart_musicxml::to_string_laid_out(

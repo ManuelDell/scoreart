@@ -1,11 +1,13 @@
 //! The command registry. Each command is a [`CommandSpec`]; ids are stable API for the UI,
 //! the CLI and agents.
 
+mod clip;
 mod edit;
 mod marks;
 mod note;
 mod score;
 mod text;
+pub use clip::Clip;
 pub use text::LOCKED as TEXT_LOCKED;
 
 use std::sync::OnceLock;
@@ -67,6 +69,7 @@ pub fn registry() -> &'static [CommandSpec] {
     REG.get_or_init(|| {
         let mut v = Vec::new();
         v.extend(edit::commands());
+        v.extend(clip::commands());
         v.extend(note::commands());
         v.extend(marks::commands());
         v.extend(score::commands());

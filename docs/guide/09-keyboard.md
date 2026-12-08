@@ -14,6 +14,7 @@
 | `Ctrl+Alt+1…4` | voice | `Del` | delete |
 | `Ctrl+B` | append measure | `Ins` | insert measure |
 | `Ctrl+Z` / `Ctrl+Y` | undo / redo | `Ctrl+L` | lyric |
+| `Ctrl+C` / `Ctrl+V` | copy / paste | `Ctrl+X` | cut |
 | `Ctrl+S` / `Ctrl+Shift+S` | save / save as | `Ctrl+O` / `Ctrl+N` | open / new |
 | `Space` | play / stop | `Esc` | stop playback |
 | `S` | slur over the selection | `<` / `>` | crescendo / diminuendo hairpin |

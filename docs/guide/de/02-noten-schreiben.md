@@ -57,6 +57,12 @@ Klicke eine Note an, oder klicke auf eine freie Stelle in einem Takt, um den gan
 wählen. `Umschalt+Klick` oder `Umschalt+→` erweitert die Auswahl zu einem Bereich. `Entf`
 löscht die Auswahl.
 
+`Strg+C` kopiert die gewählten Noten oder Takte — mit Liedtext, Akkordsymbolen, Dynamik, Zeichen
+und den Bögen und Gabeln darin — und `Strg+V` schreibt sie ab der gewählten Note oder dem gewählten
+Takt, wobei es ersetzt, was dort steht (am Ende kommen bei Bedarf Takte dazu). `Strg+X` schneidet
+aus: Die Noten werden zu Pausen. Kopierte Noten lassen sich auch in eine andere geöffnete
+Partitur einfügen.
+
 ## Takte
 
 Im Reiter *Takte* fügst du Takte an, ein oder löschst sie, änderst **Schlüssel, Tonarten und

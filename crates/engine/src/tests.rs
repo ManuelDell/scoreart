@@ -2326,3 +2326,123 @@ fn a_new_score_is_saved_under_its_title() {
     s.score.meta.title = " / ".into();
     assert_eq!(s.suggested_stem(), "Untitled");
 }
+
+#[test]
+fn copy_cut_and_paste() {
+    let mut s = Session::default();
+    let summary = |sc: &scoreart_model::Score, m: usize| -> Vec<(String, String)> {
+        sc.voice(0, 0, m, 0)
+            .unwrap()
+            .events
+            .iter()
+            .map(|e| {
+                (
+                    format!(
+                        "{:?}{:?}",
+                        e.notes().iter().map(|n| n.pitch).collect::<Vec<_>>(),
+                        e.duration
+                    ),
+                    e.lyrics.join("/"),
+                )
+            })
+            .collect()
+    };
+    // Nothing copied yet, nothing selected: refused, nothing changes.
+    assert!(s.execute("edit.paste", &json!({})).is_err());
+    assert!(s.execute("edit.copy", &json!({})).is_err());
+    // Measures 1–2 (with their lyrics and a slur) to measure 5.
+    let (m1, m2) = (summary(&s.score, 0), summary(&s.score, 1));
+    s.execute(
+        "select.event",
+        &json!({ "part": 0, "staff": 0, "voice": 0, "measure": 0, "index": 0 }),
+    )
+    .unwrap();
+    s.execute(
+        "select.event",
+        &json!({ "part": 0, "staff": 0, "voice": 0, "measure": 0, "index": 2, "extend": true }),
+    )
+    .unwrap();
+    s.execute("line.add", &json!({ "type": "slur" })).unwrap();
+    s.execute("select.measure", &json!({ "part": 0, "staff": 0, "measure": 0 }))
+        .unwrap();
+    s.execute(
+        "select.measure",
+        &json!({ "part": 0, "staff": 0, "measure": 1, "extend": true }),
+    )
+    .unwrap();
+    s.execute("edit.copy", &json!({})).unwrap();
+    let before = s.score.clone();
+    s.execute("select.measure", &json!({ "part": 0, "staff": 0, "measure": 4 }))
+        .unwrap();
+    s.execute("edit.paste", &json!({})).unwrap();
+    assert_eq!(summary(&s.score, 4), summary(&before, 0));
+    assert_eq!(summary(&s.score, 5), summary(&before, 1));
+    assert_eq!((summary(&s.score, 4), summary(&s.score, 5)), (m1.clone(), m2));
+    let slurs = |s: &Session, m: usize| {
+        s.score
+            .spanners
+            .iter()
+            .filter(|x| x.kind.id() == "slur" && x.start.measure == m && x.staff == 0)
+            .count()
+    };
+    assert_eq!(slurs(&s, 4), slurs(&s, 0), "the slur came along");
+    // Undo gives the score before.
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.score, before);
+
+    // Three notes into the middle of a measure.
+    s.execute(
+        "select.event",
+        &json!({ "part": 0, "staff": 0, "voice": 0, "measure": 0, "index": 0 }),
+    )
+    .unwrap();
+    s.execute(
+        "select.event",
+        &json!({ "part": 0, "staff": 0, "voice": 0, "measure": 0, "index": 2, "extend": true }),
+    )
+    .unwrap();
+    s.execute("edit.copy", &json!({})).unwrap();
+    s.execute(
+        "select.event",
+        &json!({ "part": 0, "staff": 0, "voice": 0, "measure": 2, "index": 1 }),
+    )
+    .unwrap();
+    s.execute("edit.paste", &json!({})).unwrap();
+    let m3 = summary(&s.score, 2);
+    assert_eq!(m3[1..4].to_vec(), m1[0..3].to_vec());
+    assert_eq!(m3[0], summary(&before, 2)[0], "what is before stays");
+
+    // Pasted near the end: measures are added.
+    let n = s.score.measures.len();
+    s.execute("select.measure", &json!({ "part": 0, "staff": 0, "measure": 0 }))
+        .unwrap();
+    s.execute(
+        "select.measure",
+        &json!({ "part": 0, "staff": 0, "measure": 2, "extend": true }),
+    )
+    .unwrap();
+    s.execute("edit.copy", &json!({})).unwrap();
+    s.execute(
+        "select.measure",
+        &json!({ "part": 0, "staff": 0, "measure": n - 1 }),
+    )
+    .unwrap();
+    s.execute("edit.paste", &json!({})).unwrap();
+    assert_eq!(s.score.measures.len(), n + 2);
+
+    // Cut: the notes become rests, undo brings them back.
+    let b2 = s.score.clone();
+    s.execute("select.measure", &json!({ "part": 0, "staff": 0, "measure": 1 }))
+        .unwrap();
+    s.execute("edit.cut", &json!({})).unwrap();
+    assert!(
+        s.score
+            .voice(0, 0, 1, 0)
+            .unwrap()
+            .events
+            .iter()
+            .all(|e| e.is_rest())
+    );
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.score, b2);
+}

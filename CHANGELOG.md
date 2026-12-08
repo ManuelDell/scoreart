@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Copy, cut and paste** (`Ctrl+C`, `Ctrl+X`, `Ctrl+V`): notes or measures with their lyrics,
+  chord symbols, dynamics, marks and the lines inside; pasting replaces from the selection on,
+  adds measures at the end when needed, works into another opened score.
 - **Lyrics typed as in MuseScore**: after `Ctrl+L`, Space moves on to the next note, a hyphen
   too (joining the syllables); rests and tied notes are skipped; a pasted line is spread over
   the notes; a note's existing syllable is selected, so typing replaces it.

@@ -14,6 +14,7 @@
 | `Strg+Alt+1…4` | Stimme | `Entf` | Löschen |
 | `Strg+B` | Takt anhängen | `Einfg` | Takt einfügen |
 | `Strg+Z` / `Strg+Y` | Rückgängig / Wiederherstellen | `Strg+L` | Liedtext |
+| `Strg+C` / `Strg+V` | kopieren / einfügen | `Strg+X` | ausschneiden |
 | `Strg+S` / `Strg+Umschalt+S` | Speichern / Speichern unter | `Strg+O` / `Strg+N` | Öffnen / Neu |
 | `Leertaste` | Abspielen / Stopp | `Esc` | Wiedergabe anhalten |
 | `S` | Bindebogen über die Auswahl | `<` / `>` | Crescendo- / Decrescendo-Gabel |
