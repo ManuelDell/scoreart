@@ -910,6 +910,17 @@ pub fn ribbon(app: &mut ScoreApp, ui: &mut Ui) {
                 return;
             }
             ui.separator();
+            // Wider than the window: the normal mouse wheel moves the ribbon sideways too, and
+            // its scroll bar stays visible (not only on hover), so nothing is out of reach.
+            if ui.rect_contains_pointer(ui.max_rect()) {
+                ui.ctx().input_mut(|i| {
+                    if i.smooth_scroll_delta.x == 0.0 && i.smooth_scroll_delta.y != 0.0 {
+                        i.smooth_scroll_delta.x = i.smooth_scroll_delta.y;
+                        i.smooth_scroll_delta.y = 0.0;
+                    }
+                });
+            }
+            ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
             egui::ScrollArea::horizontal()
                 .id_salt("ribbon-scroll")
                 .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
@@ -1930,6 +1941,35 @@ fn tab_text(app: &mut ScoreApp, ui: &mut Ui) {
                     "text",
                     "Allegro",
                 );
+            }
+        });
+    });
+    // Text fields of the page (worksheets) — here where texts are looked for, as under Format.
+    group(ui, t("Page"), |ui| {
+        if big(
+            ui,
+            Ico::TextBlock,
+            t("Text field"),
+            false,
+            true,
+            t("A text field above the system of the selected measure: own font, frame, lines to write on"),
+        )
+        .clicked()
+        {
+            crate::texts::add_block(app, scoreart_model::TextKind::Text);
+        }
+        column(ui, |ui| {
+            if small(
+                ui,
+                Some(Ico::Heading),
+                crate::texts::kind_label(scoreart_model::TextKind::Heading),
+                false,
+                true,
+                t("Add a heading above the system of the selected measure"),
+            )
+            .clicked()
+            {
+                crate::texts::add_block(app, scoreart_model::TextKind::Heading);
             }
         });
     });

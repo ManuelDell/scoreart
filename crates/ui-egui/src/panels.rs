@@ -615,13 +615,7 @@ pub(crate) fn export_formats() -> [(&'static str, &'static str); 7] {
 
 /// Writes the score in the format of `ext` and hands it to the host to save.
 pub(crate) fn export(app: &mut ScoreApp, ext: &str) {
-    let stem = app
-        .session
-        .file_name
-        .rsplit_once('.')
-        .map(|(a, _)| a.to_string())
-        .unwrap_or_else(|| app.session.file_name.clone());
-    let name = format!("{stem}.{ext}");
+    let name = format!("{}.{ext}", app.session.suggested_stem());
     match app.session.save_bytes(&name) {
         Ok(b) => {
             if let Some(n) = app.host.save(&name, b, true) {

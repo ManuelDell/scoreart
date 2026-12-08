@@ -398,7 +398,14 @@ impl ScoreApp {
     }
 
     pub fn save(&mut self, save_as: bool) {
-        let mut name = self.session.file_name.clone();
+        let mut name = format!(
+            "{}.{}",
+            self.session.suggested_stem(),
+            self.session
+                .file_name
+                .rsplit_once('.')
+                .map_or("musicxml", |(_, e)| e)
+        );
         if scoreart_engine::Format::from_name(&name).is_none_or(|f| {
             !matches!(
                 f,

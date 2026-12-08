@@ -1412,4 +1412,14 @@ pub const DE: &[(&str, &str)] = &[
         "Space: next note · - : next syllable · Enter: done",
         "Leertaste: nächste Note · - : nächste Silbe · Enter: fertig",
     ),
+    ("Text field", "Textfeld"),
+    (
+        "A text field above the system of the selected measure: own font, frame, lines to write on",
+        "Ein Textfeld über dem System des gewählten Takts: eigene Schrift, Rahmen, Schreiblinien",
+    ),
+    ("Recorder", "Blockflöte"),
+    ("Ukulele", "Ukulele"),
+    ("Harp", "Harfe"),
+    ("Accordion", "Akkordeon"),
+    ("Glockenspiel", "Glockenspiel"),
 ];

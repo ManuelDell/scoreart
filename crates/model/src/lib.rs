@@ -1302,6 +1302,43 @@ pub const INSTRUMENTS: &[Instrument] = &[
         program: 58,
         clefs: &[Clef::Bass],
     },
+    // Instruments read as they sound (no transposition needed; the recorder and glockenspiel
+    // play an octave or two higher, as is usual, here at written pitch).
+    Instrument {
+        id: "recorder",
+        name: "Recorder",
+        abbreviation: "Rec.",
+        program: 74,
+        clefs: &[Clef::Treble],
+    },
+    Instrument {
+        id: "ukulele",
+        name: "Ukulele",
+        abbreviation: "Uk.",
+        program: 24,
+        clefs: &[Clef::Treble],
+    },
+    Instrument {
+        id: "harp",
+        name: "Harp",
+        abbreviation: "Hp.",
+        program: 46,
+        clefs: &[Clef::Treble, Clef::Bass],
+    },
+    Instrument {
+        id: "accordion",
+        name: "Accordion",
+        abbreviation: "Acc.",
+        program: 21,
+        clefs: &[Clef::Treble, Clef::Bass],
+    },
+    Instrument {
+        id: "glockenspiel",
+        name: "Glockenspiel",
+        abbreviation: "Glsp.",
+        program: 9,
+        clefs: &[Clef::Treble],
+    },
 ];
 
 pub fn instrument(id: &str) -> Option<&'static Instrument> {

@@ -463,6 +463,40 @@ impl Session {
 
     /// Serialises the score in the format given by `name`'s extension. MusicXML carries the
     /// lines and pages of the page view, so other programs show the same layout.
+    /// The name to save or export under, without extension: the file's own, or — for a score
+    /// never saved ("Untitled") — its title, made safe for file systems.
+    pub fn suggested_stem(&self) -> String {
+        let stem = self
+            .file_name
+            .rsplit_once('.')
+            .map_or(self.file_name.as_str(), |(a, _)| a)
+            .to_string();
+        let title: String = self
+            .score
+            .meta
+            .title
+            .chars()
+            .map(|c| {
+                if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() {
+                    ' '
+                } else {
+                    c
+                }
+            })
+            .collect::<String>()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(80)
+            .collect();
+        if stem == "Untitled" && !title.trim().trim_matches('.').is_empty() {
+            title
+        } else {
+            stem
+        }
+    }
+
     pub fn save_bytes(&self, name: &str) -> Result<Vec<u8>> {
         match Format::from_name(name) {
             Some(Format::MusicXml) => Ok(scoreart_musicxml::to_string_laid_out(

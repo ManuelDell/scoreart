@@ -2314,3 +2314,15 @@ fn single_note_trill_and_pedal_change_survive_saving() {
     b.sort_by_key(|x| format!("{x:?}"));
     assert_eq!(a, b);
 }
+
+#[test]
+fn a_new_score_is_saved_under_its_title() {
+    let mut s = Session::default();
+    s.score.meta.title = "Ode: an die Freude?".into();
+    assert_eq!(s.suggested_stem(), "Ode an die Freude");
+    s.file_name = "lied.mscz".into();
+    assert_eq!(s.suggested_stem(), "lied");
+    s.file_name = "Untitled.musicxml".into();
+    s.score.meta.title = " / ".into();
+    assert_eq!(s.suggested_stem(), "Untitled");
+}

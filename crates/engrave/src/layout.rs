@@ -4009,6 +4009,8 @@ fn staff_reach(score: &Score, part: usize, staff: usize, measures: &[usize]) -> 
     let mut chords = false;
     let mut chord_up = 0.0f32;
     let mut texts = false;
+    // A dynamic of a sung staff stands above it — above the chord symbols when there are any.
+    let mut dyn_above = false;
     for &m in measures {
         let clef = score.clef_at(part, staff, m);
         let Some(sm) = score.staff_measure(part, staff, m) else {
@@ -4055,6 +4057,7 @@ fn staff_reach(score: &Score, part: usize, staff: usize, measures: &[usize]) -> 
                 // A sung staff's dynamics stand above it, and dynamics and texts placed above.
                 if sung && e.dynamic.is_some() && !e.dynamic_hidden && e.dynamic_place.is_none() {
                     up = up.max(3.0);
+                    dyn_above = true;
                 }
                 for p in [
                     e.dynamic.filter(|_| !e.dynamic_hidden).and(e.dynamic_place),
@@ -4162,6 +4165,11 @@ fn staff_reach(score: &Score, part: usize, staff: usize, measures: &[usize]) -> 
     let mut reach = up;
     if chords {
         reach = up.max((chord_up + 1.0).max(CHORD_ABOVE) + f.size(TextKind::ChordSymbol, 2.2) * 0.75);
+        if dyn_above {
+            // Drawn 2.6 spaces above the chord row (see the dynamics); room for its glyphs and
+            // a little air, so a tempo mark above stays clear.
+            reach = reach.max((chord_up + 1.0).max(CHORD_ABOVE) + 2.6 + 2.6);
+        }
     }
     if texts {
         reach += f.size(TextKind::StaffText, 1.9) * 0.8 + 0.6;

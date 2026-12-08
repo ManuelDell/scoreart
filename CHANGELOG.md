@@ -7,6 +7,13 @@
   the notes; a note's existing syllable is selected, so typing replaces it.
 - **Enter confirms** the chord symbol, staff text, tempo and text field dialogs (it did
   nothing); the text field dialog's size and lines fields can be typed in.
+- **More instruments**: recorder, ukulele, harp, accordion, glockenspiel.
+- **Text field** button in the *Text* tab (and *Heading*), where texts are looked for.
+- **Ribbon in narrow windows**: the mouse wheel moves it sideways, its scroll bar stays
+  visible — nothing is out of reach on a laptop.
+- **Saved under the title**: a new score is saved and exported as "Title.musicxml",
+  "Title.pdf" … instead of "Untitled".
+- A dynamic above a sung staff with chord symbols no longer runs into the tempo mark.
 - **Saving keeps more**: dynamics, texts and lines of a second voice stay in it; lines whose
   notes were deleted, trill lines over one note and pedal changes survive; transposing updates
   courtesy accidentals; a regular end barline and the short name of an instrument change stay.
