@@ -1440,4 +1440,35 @@ pub const DE: &[(&str, &str)] = &[
         "Select notes or measures first",
         "Erst Noten oder Takte auswählen",
     ),
+    ("Open the download page", "Download-Seite öffnen"),
+    ("MIT · keep the notices", "MIT · Hinweise beibehalten"),
+    (
+        "The General MIDI SoundFont of MuseScore 3: all 128 instruments and drum kits, a familiar all-round sound.",
+        "Der General-MIDI-SoundFont von MuseScore 3: alle 128 Instrumente und Schlagzeug-Sets, ein vertrauter Allround-Klang.",
+    ),
+    ("about 215 MB", "etwa 215 MB"),
+    (
+        "Use it for any music, private or commercial, and share recordings made with it.",
+        "Für jede Musik nutzbar, privat oder kommerziell; Aufnahmen damit darfst du weitergeben.",
+    ),
+    (
+        "Copy, change and pass on the SoundFont itself.",
+        "Den SoundFont selbst kopieren, ändern und weitergeben.",
+    ),
+    (
+        "Keep the copyright and licence notices (Frank Wen, Michael Cowgill, S. Christian Collins, Ethan Winer, Michael Schorsch) with any copy or changed version of the SoundFont — ScoreArt saves the licence file next to it.",
+        "Bei jeder Kopie oder geänderten Fassung des SoundFonts die Urheber- und Lizenzhinweise (Frank Wen, Michael Cowgill, S. Christian Collins, Ethan Winer, Michael Schorsch) beibehalten — ScoreArt speichert die Lizenzdatei daneben.",
+    ),
+    (
+        "This is the SoundFont MuseScore 3 played with; the sound libraries of MuseScore 4 are not part of it.",
+        "Das ist der SoundFont, mit dem MuseScore 3 spielte; die Klangbibliotheken von MuseScore 4 gehören nicht dazu.",
+    ),
+    (
+        "In the browser ScoreArt cannot fetch it from MuseScore's server: download the .sf2 there and load it with \"Load sounds…\".",
+        "Im Browser kann ScoreArt ihn nicht von MuseScores Server holen: Lade dort die .sf2 herunter und öffne sie mit „Klänge laden…“.",
+    ),
+    (
+        "MIT License (parts public domain or CC0)",
+        "MIT-Lizenz (Teile gemeinfrei oder CC0)",
+    ),
 ];

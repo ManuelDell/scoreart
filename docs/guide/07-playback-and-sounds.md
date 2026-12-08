@@ -31,6 +31,8 @@ The built-in sounds need no download. For real instruments, load a **sample libr
 
 - *Get free sounds…* downloads free libraries (orchestra, piano …) instrument by instrument or
   all at once. Each library's licence is shown first and must be accepted.
+  It includes **MuseScore General**, the sound of MuseScore 3 (fetched directly by the desktop
+  app; the browser version opens its download page).
 - *Load sounds…* opens a SoundFont (`.sf2`) or SFZ library you already have.
 
 ![Accepting a library's licence before it is downloaded](../images/licence-dialog.png)

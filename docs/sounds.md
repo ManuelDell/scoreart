@@ -25,8 +25,8 @@ ScoreArt ships **no sample library**. Get one in either of these ways; the mixer
 
 ## The catalogue: downloads with explicit licence acceptance
 
-The *Free sound libraries* window lists VSCO 2 CE, VCSL, the Salamander Grand Piano and
-GeneralUser GS. For every library it shows:
+The *Free sound libraries* window lists VSCO 2 CE, VCSL, the Salamander Grand Piano,
+GeneralUser GS and MuseScore General. For every library it shows:
 
 - the publisher, the size and the source;
 - the licence with a link to the full licence text;
@@ -56,6 +56,10 @@ Downloading works like this:
    - Browser: memory, for the current session only.
 7. **GeneralUser GS**: its author asks that nobody links directly to his download files, so
    ScoreArt only opens his website. Download the `.sf2` there and load it yourself.
+8. **MuseScore General** (the SoundFont of MuseScore 3, MIT licence) is one file: the desktop
+   app and the command line fetch it, with its licence file, from the MuseScore project's
+   download server (ftp.osuosl.org). Browsers may not fetch from that server, so the web version
+   opens its download page instead.
 
 Command line: `scoreart-cli sounds list [LIBRARY]`, `scoreart-cli sounds licence LIBRARY`,
 `scoreart-cli sounds install LIBRARY INSTRUMENT --accept-licence [--dir DIR]`. The licence is
@@ -96,6 +100,7 @@ redistribute it. Using a library to make music is allowed by every licence liste
 | [VCSL](https://github.com/sgossner/VCSL) (Versilian Community Sample Library) | more instruments, extends VSCO 2 CE | WAV, SFZ in releases | **CC0** | |
 | [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano) (Alexander Holm) | Yamaha C5 grand, 16 velocity layers, release and resonance samples | SFZ + FLAC | **CC BY 3.0** (credit the author) | very good piano |
 | [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) (S. Christian Collins) | all 128 General MIDI instruments and drum kits in 30 MB | SF2 | own licence: free use, also in software and for commercial music | best small all-rounder |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) (S. Christian Collins after FluidR3 by Frank Wen) | all 128 General MIDI instruments and drum kits in 215 MB, as MuseScore 3 played them | SF2 | **MIT** (parts public domain or CC0): keep the notices | familiar sound for scores from MuseScore |
 | [Virtual Playing Orchestra](http://virtualplaying.com/) | full orchestra built from VSCO, Philharmonia, Iowa, Sonatina samples | SFZ | mixed: parts CC0, some CC BY-SA, Sonatina parts CC Sampling Plus | read its licence file before redistributing |
 
 **How they compare with Muse Sounds.** No free or open library matches Muse Sounds yet. Muse
@@ -144,6 +149,8 @@ Not supported yet:
 - **Muse Sounds** are proprietary and are never used, imitated or referenced by ScoreArt.
 - **Code dependencies**: `rustysynth` (MIT) for SoundFonts, `claxon` (Apache-2.0) for FLAC.
 - **The SFZ reader** is written from the public format description only.
+- **MuseScore General** is a SoundFont (an asset under the MIT licence), not MuseScore code;
+  ScoreArt fetches it on request with its licence file, as for the other libraries.
 - **Testing** used freely licensed libraries downloaded for that purpose. None of their files are
   committed; the tests use samples and SFZ files written for this repository.
 

@@ -34,6 +34,8 @@ Die eingebauten Klänge brauchen keinen Download. Für echte Instrumente lädst 
 
 - *Freie Klänge holen…* lädt freie Bibliotheken (Orchester, Klavier …) instrumentweise oder
   komplett herunter. Die Lizenz jeder Bibliothek wird zuerst gezeigt und muss bestätigt werden.
+  Dabei ist auch **MuseScore General**, der Klang von MuseScore 3 (in der Desktop-Version direkt,
+  im Browser über die Download-Seite).
 - *Klänge laden…* öffnet eine SoundFont- (`.sf2`) oder SFZ-Bibliothek, die du schon hast.
 
 Mit einer guten Bibliothek wählt die Notation die Samples: Staccato-Noten spielen

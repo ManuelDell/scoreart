@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **MuseScore General** in *Free sound libraries*: the SoundFont of MuseScore 3 (MIT licence),
+  fetched with its licence file on request (desktop and command line; the web version opens its
+  download page).
 - **Copy, cut and paste** (`Ctrl+C`, `Ctrl+X`, `Ctrl+V`): notes or measures with their lyrics,
   chord symbols, dynamics, marks and the lines inside; pasting replaces from the selection on,
   adds measures at the end when needed, works into another opened score.

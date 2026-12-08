@@ -33,6 +33,13 @@ pub enum Source {
     Repository { base: &'static str, page: &'static str },
     /// The publisher asks people to download from their website: ScoreArt only opens it.
     Website { url: &'static str },
+    /// One SoundFont file on the publisher's own server (`instruments` holds its file name),
+    /// with the licence file next to it. `page` lists the files.
+    File {
+        url: &'static str,
+        licence_url: &'static str,
+        page: &'static str,
+    },
 }
 
 #[derive(Debug)]
@@ -164,6 +171,36 @@ static LIBRARIES: &[Library] = &[
         },
         instruments: &[],
     },
+    Library {
+        id: "musescore-general",
+        name: "MuseScore General",
+        publisher: "S. Christian Collins, after FluidR3 by Frank Wen (published by the MuseScore project)",
+        description: "The General MIDI SoundFont of MuseScore 3: all 128 instruments and drum kits, a familiar all-round sound.",
+        size: "about 215 MB",
+        licence: Licence {
+            name: "MIT License (parts public domain or CC0)",
+            url: "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General_License.md",
+            allows: &[
+                "Use it for any music, private or commercial, and share recordings made with it.",
+                "Copy, change and pass on the SoundFont itself.",
+            ],
+            requires: &[
+                "Keep the copyright and licence notices (Frank Wen, Michael Cowgill, S. Christian Collins, Ethan Winer, Michael Schorsch) with any copy or changed version of the SoundFont — ScoreArt saves the licence file next to it.",
+            ],
+            notes: &[
+                "This is the SoundFont MuseScore 3 played with; the sound libraries of MuseScore 4 are not part of it.",
+                "In the browser ScoreArt cannot fetch it from MuseScore's server: download the .sf2 there and load it with \"Load sounds…\".",
+                NOT_ADVICE,
+            ],
+            file: None,
+        },
+        source: Source::File {
+            url: "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2",
+            licence_url: "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General_License.md",
+            page: "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/",
+        },
+        instruments: &["MuseScore_General.sf2"],
+    },
 ];
 
 pub fn libraries() -> &'static [Library] {
@@ -208,7 +245,7 @@ pub fn licence_text(lib: &Library) -> String {
         lib.name, lib.publisher, l.name, l.url
     );
     let page = match lib.source {
-        Source::Repository { page, .. } => page,
+        Source::Repository { page, .. } | Source::File { page, .. } => page,
         Source::Website { url } => url,
     };
     s.push_str(&format!("Source: {page}\n\nThe licence allows you to:\n"));
@@ -383,15 +420,49 @@ mod download {
         if accepted.trim().is_empty() {
             return Err("the licence has to be accepted first".into());
         }
-        let Source::Repository { base, .. } = lib.source else {
-            return Err(format!(
-                "{} is downloaded from its website, not by ScoreArt",
-                lib.name
-            ));
-        };
         if !lib.instruments.contains(&instrument) {
             return Err(format!("{instrument} is not part of {}", lib.name));
         }
+        let base = match lib.source {
+            Source::Repository { base, .. } => base,
+            // One SoundFont: the file and its licence; what is loaded is the file.
+            Source::File { url, licence_url, .. } => {
+                let dir = root.join(lib.name);
+                std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                let previous = std::fs::read_to_string(dir.join(NOTICE_FILE)).ok();
+                std::fs::write(
+                    dir.join(NOTICE_FILE),
+                    notice(lib, instrument, accepted, previous.as_deref()),
+                )
+                .map_err(|e| e.to_string())?;
+                let agent = agent();
+                let mut p = Progress {
+                    files_total: 2,
+                    ..Progress::default()
+                };
+                let licence_name = licence_url.rsplit('/').next().unwrap_or("LICENSE.md");
+                for (u, name) in [(licence_url, licence_name), (url, instrument)] {
+                    p.file = name.to_string();
+                    progress(&p);
+                    fetch(
+                        &agent,
+                        u,
+                        &dir.join(crate::files::clean(name)),
+                        &mut p.bytes,
+                        cancel,
+                    )?;
+                    p.files_done += 1;
+                    progress(&p);
+                }
+                return Ok(dir.join(crate::files::clean(instrument)));
+            }
+            Source::Website { .. } => {
+                return Err(format!(
+                    "{} is downloaded from its website, not by ScoreArt",
+                    lib.name
+                ));
+            }
+        };
         let dir = root.join(lib.name);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let previous = std::fs::read_to_string(dir.join(NOTICE_FILE)).ok();
@@ -447,6 +518,19 @@ mod tests {
                 Source::Website { url } => {
                     assert!(url.starts_with("https://"));
                     assert!(l.instruments.is_empty());
+                }
+                Source::File {
+                    url,
+                    licence_url,
+                    page,
+                } => {
+                    assert!(
+                        url.starts_with("https://")
+                            && licence_url.starts_with("https://")
+                            && page.starts_with("https://")
+                    );
+                    assert_eq!(l.instruments.len(), 1, "one file");
+                    assert!(url.ends_with(l.instruments[0]));
                 }
             }
         }

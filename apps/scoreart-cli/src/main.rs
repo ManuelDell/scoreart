@@ -126,7 +126,7 @@ fn sounds(args: &[String]) -> Result<(), String> {
             match args.get(1) {
                 None => {
                     for l in catalog::libraries() {
-                        out!("{:<12} {:<24} {} · {}", l.id, l.name, l.licence.name, l.size);
+                        out!("{:<18} {:<24} {} · {}", l.id, l.name, l.licence.name, l.size);
                     }
                     out!("\nInstruments: sounds list LIBRARY · licence: sounds licence LIBRARY");
                 }

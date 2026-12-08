@@ -62,6 +62,15 @@ pub fn pump(app: &mut ScoreApp, ctx: &egui::Context) {
 
 /// Whether `instrument` of `lib` is already loaded.
 fn installed(app: &ScoreApp, lib: &Library, instrument: &str) -> bool {
+    // A whole SoundFont: loaded when a bank of its file name is.
+    if matches!(lib.source, Source::File { .. }) {
+        let stem = instrument.rsplit_once('.').map_or(instrument, |(a, _)| a);
+        return app
+            .session
+            .sounds
+            .iter()
+            .any(|b| b.name == instrument || b.name == stem || b.name == lib.name);
+    }
     let preset = instrument.trim_end_matches(".sfz").trim_end_matches(".SFZ");
     app.session
         .sounds
@@ -230,7 +239,17 @@ pub fn window(app: &mut ScoreApp, ctx: &egui::Context) {
                                 RichText::new(t("After downloading, load the file with Mixer → Load sounds…")).color(tk.text_dim),
                             );
                         }
-                        Source::Repository { page, .. } => {
+                        // One SoundFont on a server that browsers may not fetch from: the
+                        // browser version opens the download page instead.
+                        Source::File { page, .. } if cfg!(target_arch = "wasm32") => {
+                            licence_box(ui, lib, &tk);
+                            ui.add_space(6.0);
+                            ui.add(egui::Hyperlink::from_label_and_url(t("Open the download page"), page).open_in_new_tab(true));
+                            ui.label(
+                                RichText::new(t("After downloading, load the file with Mixer → Load sounds…")).color(tk.text_dim),
+                            );
+                        }
+                        Source::Repository { page, .. } | Source::File { page, .. } => {
                             ui.horizontal_wrapped(|ui| {
                                 ui.label(t("Source:"));
                                 ui.add(egui::Hyperlink::from_label_and_url(page, page).open_in_new_tab(true));
@@ -257,6 +276,7 @@ fn short_licence(l: &Library) -> &'static str {
     match l.id {
         "vsco2ce" | "vcsl" => t("CC0 · public domain"),
         "salamander" => t("CC BY 3.0 · credit the author"),
+        "musescore-general" => t("MIT · keep the notices"),
         _ => t("free licence · website download"),
     }
 }
