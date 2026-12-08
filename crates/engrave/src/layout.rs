@@ -131,7 +131,7 @@ fn accidentals(score: &Score) -> HashMap<NoteKey, Accidental> {
             // Pitches still sounding from a tie into the next measure: (diatonic, alter).
             let mut tied_in: Vec<(i32, i8)> = Vec::new();
             for (mi, pm) in part.measures.iter().enumerate() {
-                let key = score.key_at(mi);
+                let key = score.part_key_at(pi, mi);
                 let Some(sm) = pm.staves.get(s) else { continue };
                 // All notes of all voices on this staff, in time order.
                 let mut notes: Vec<(u32, usize, usize, usize, Pitch, bool, Option<Accidental>)> = Vec::new();
@@ -336,9 +336,16 @@ fn plan_measures(score: &Score, acc: &HashMap<NoteKey, Accidental>, style: &Styl
             if clef_change {
                 prefix += 2.6;
             }
-            if let Some(k) = info.and_then(|i| i.key) {
-                let prev = score.key_at(m - 1);
-                prefix += key_width(k.fifths.unsigned_abs().max(prev.fifths.unsigned_abs()) as i8) + 0.4;
+            if info.and_then(|i| i.key).is_some() {
+                // The widest of the parts' keys (transposing instruments have their own).
+                let w = (0..score.parts.len().max(1))
+                    .map(|pi| {
+                        let (k, prev) = (score.part_key_at(pi, m), score.part_key_at(pi, m - 1));
+                        k.fifths.unsigned_abs().max(prev.fifths.unsigned_abs())
+                    })
+                    .max()
+                    .unwrap_or(0);
+                prefix += key_width(w as i8) + 0.4;
             }
             if let Some(t) = info.and_then(|i| i.time) {
                 prefix += time_width(t) + 0.4;
@@ -417,7 +424,9 @@ fn has_second(e: &Event) -> bool {
 
 fn header_width(score: &Score, m: usize) -> f32 {
     let mut w = 0.8 + 2.9 + 0.6;
-    w += key_width(score.key_at(m).fifths);
+    w += (0..score.parts.len().max(1))
+        .map(|pi| key_width(score.part_key_at(pi, m).fifths))
+        .fold(0.0f32, f32::max);
     let show_time = m == 0 || score.measures.get(m).is_some_and(|i| i.time.is_some());
     if show_time {
         w += time_width(score.time_at(m)) + 0.2;
@@ -2106,7 +2115,6 @@ fn draw_system(
 
     // Header: clef, key, time.
     let mut hx = x_start + 0.8;
-    let key = score.key_at(first_m);
     let show_time = first_m == 0 || score.measures.get(first_m).is_some_and(|i| i.time.is_some());
     let mut clef_w = 0.0f32;
     let mut key_w = 0.0f32;
@@ -2117,7 +2125,14 @@ fn draw_system(
     hx += clef_w.max(2.7) + 0.6;
     for &(pi, s, t) in tops {
         let clef = score.clef_at(pi, s, first_m);
-        key_w = key_w.max(draw_key(&mut o, hx, top + t, clef, key, None));
+        key_w = key_w.max(draw_key(
+            &mut o,
+            hx,
+            top + t,
+            clef,
+            score.part_key_at(pi, first_m),
+            None,
+        ));
     }
     if key_w > 0.0 {
         hx += key_w + 0.6;
@@ -2169,10 +2184,13 @@ fn draw_system(
                 }
                 mx += 2.6;
             }
-            if let Some(kk) = info.key {
-                let prev = score.key_at(m.saturating_sub(1));
+            if info.key.is_some() {
                 let mut w = 0.0f32;
                 for &(pi, s, t) in tops {
+                    let (kk, prev) = (
+                        score.part_key_at(pi, m),
+                        score.part_key_at(pi, m.saturating_sub(1)),
+                    );
                     w = w.max(draw_key(
                         &mut o,
                         mx + 0.4,

@@ -20,3 +20,11 @@ MuseScore behalten diese Einstellung.
 Ein **Instrumentenwechsel innerhalb einer Stimme** („To Flute“) ist ein Zeichen im Reiter
 *Instrumente*: Die Musik danach klingt mit dem neuen Instrument. *Transponieren* verschiebt die
 Auswahl um einen Halbton nach oben oder unten.
+
+**Transponierende Instrumente** — Trompete und Klarinette in B, Alt- und Tenorsaxofon, Horn in
+F, E-Bass, auch Blockflöte und Glockenspiel (eine bzw. zwei Oktaven tiefer notiert, als sie
+klingen) — stehen so in den Noten, wie ihre Spieler sie lesen: Eine B-Trompete zeigt D-Dur, wo
+das Klavier C-Dur spielt, und jeder Tonartwechsel folgt. Wiedergabe und MIDI klingen in
+klingender Tonhöhe. Wird eine Flöte zur Klarinette, werden Noten und Akkordsymbole umgeschrieben,
+sodass die Musik gleich klingt. MusicXML- und MuseScore-Dateien behalten die Transposition in
+beide Richtungen.

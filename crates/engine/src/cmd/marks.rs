@@ -214,7 +214,7 @@ pub fn commands() -> Vec<CommandSpec> {
                 let Some((ev, _)) = targets.first().copied() else {
                     return Ok(Value::Null);
                 };
-                let key = s.score.key_at(ev.measure);
+                let key = s.score.part_key_at(ev.part, ev.measure);
                 let top = s
                     .score
                     .event(ev)
@@ -262,7 +262,7 @@ pub fn commands() -> Vec<CommandSpec> {
                 let Some((ev, _)) = note_targets(s).first().copied() else {
                     return Ok(Value::Null);
                 };
-                let key = s.score.key_at(ev.measure);
+                let key = s.score.part_key_at(ev.part, ev.measure);
                 if let Some(e) = s.score.event_mut(ev)
                     && let Some(g) = e.grace.last_mut()
                 {

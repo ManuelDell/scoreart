@@ -72,7 +72,7 @@ pub fn commands() -> Vec<CommandSpec> {
                 let Some(Selection::Event { ev, .. }) = s.selection else {
                     return Err(Error::Disabled("no selection".into()));
                 };
-                let key = s.score.key_at(ev.measure);
+                let key = s.score.part_key_at(ev.part, ev.measure);
                 let top = s.score.event(ev).and_then(|e| e.notes().last().map(|n| n.pitch));
                 let pitch = match (p_i64(p, "octave"), top) {
                     (Some(o), _) => Pitch::new(step, alter_or_key(p_i64(p, "alter"), key, step), o as i32),
@@ -113,7 +113,17 @@ pub fn commands() -> Vec<CommandSpec> {
                 let key = p_i64(p, "key")
                     .filter(|k| (0..=127).contains(k))
                     .ok_or_else(|| Error::Param("key: 0…127".into()))?;
-                let pitch = Pitch::from_midi(key as i32, s.score.key_at(s.cursor.measure));
+                // A key played sounds; a transposing instrument writes it at its own pitch.
+                let tr = s
+                    .score
+                    .parts
+                    .get(s.cursor.part)
+                    .map(|p| p.transpose)
+                    .unwrap_or_default();
+                let pitch = Pitch::from_midi(
+                    key as i32 - i32::from(tr.chromatic),
+                    s.score.part_key_at(s.cursor.part, s.cursor.measure),
+                );
                 if p.get("chord").and_then(Value::as_bool) == Some(true)
                     && let Some(Selection::Event { ev, .. }) = s.selection
                     && s.score.event(ev).is_some_and(|e| !e.is_rest())
@@ -163,7 +173,7 @@ pub fn commands() -> Vec<CommandSpec> {
                 // Leave a rest behind, then write the chord at the new place.
                 s.score.overwrite(from, EventKind::Rest, src.duration)?;
                 let steps = p_i64(p, "steps").unwrap_or(0).clamp(-60, 60) as i32;
-                let key = s.score.key_at(to.measure);
+                let key = s.score.part_key_at(to.part, to.measure);
                 let mut notes = src.notes().to_vec();
                 for n in &mut notes {
                     n.tie = false;
@@ -595,7 +605,7 @@ fn alter_or_key(alter: Option<i64>, key: scoreart_model::KeySig, step: Step) -> 
 /// (or the middle of the staff).
 fn choose_pitch(s: &Session, step: Step, octave: Option<i64>, alter: Option<i64>) -> Pitch {
     let c = s.cursor;
-    let key = s.score.key_at(c.measure);
+    let key = s.score.part_key_at(c.part, c.measure);
     let alter = alter_or_key(alter, key, step);
     if let Some(o) = octave {
         return Pitch::new(step, alter, o.clamp(0, 9) as i32);
@@ -693,7 +703,7 @@ fn transpose_selection(s: &mut Session, f: impl Fn(Pitch, scoreart_model::KeySig
     let Some(Selection::Event { ev, note }) = s.selection else {
         return Ok(Value::Null);
     };
-    let key = s.score.key_at(ev.measure);
+    let key = s.score.part_key_at(ev.part, ev.measure);
     let mut last = None;
     if let Some(e) = s.score.event_mut(ev) {
         for (i, n) in e.notes_mut().iter_mut().enumerate() {

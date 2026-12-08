@@ -125,6 +125,55 @@ pub struct KeySig {
     pub fifths: i8,
 }
 
+/// How a transposing instrument sounds against what is written: `chromatic` semitones and
+/// `diatonic` steps (a B♭ trumpet: −2 and −1 — it sounds a major second lower). Its music is
+/// stored as written; playback adds the interval.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Transposition {
+    pub chromatic: i8,
+    pub diatonic: i8,
+}
+
+impl Transposition {
+    pub const NONE: Transposition = Transposition {
+        chromatic: 0,
+        diatonic: 0,
+    };
+
+    pub const fn new(chromatic: i8, diatonic: i8) -> Transposition {
+        Transposition { chromatic, diatonic }
+    }
+
+    pub fn is_none(&self) -> bool {
+        self.chromatic == 0 && self.diatonic == 0
+    }
+
+    /// Within what instruments do (four octaves either way).
+    pub fn clamped(self) -> Transposition {
+        Transposition {
+            chromatic: self.chromatic.clamp(-48, 48),
+            diatonic: self.diatonic.clamp(-28, 28),
+        }
+    }
+
+    /// The written key for a sounding (concert) key: a B♭ instrument plays in D major where
+    /// the others play C major. Seven sharps or flats are written the other way round.
+    pub fn written_key(self, concert: KeySig) -> KeySig {
+        if self.chromatic.rem_euclid(12) == 0 && self.diatonic.rem_euclid(7) == 0 {
+            // Octaves only: the key as it stands, seven sharps included.
+            return concert;
+        }
+        let mut f = i32::from(concert.fifths) - 7 * i32::from(self.chromatic) + 12 * i32::from(self.diatonic);
+        while f > 6 {
+            f -= 12;
+        }
+        while f < -6 {
+            f += 12;
+        }
+        KeySig::new(f)
+    }
+}
+
 impl KeySig {
     pub fn new(fifths: i32) -> KeySig {
         KeySig {
@@ -505,6 +554,10 @@ pub struct Part {
     pub id: String,
     pub name: String,
     pub abbreviation: String,
+    /// A transposing instrument (B♭ trumpet, horn in F …): how it sounds against what is
+    /// written. Its notes are stored as written.
+    #[serde(default, skip_serializing_if = "Transposition::is_none")]
+    pub transpose: Transposition,
     /// General MIDI program, 0-based (0 = acoustic grand piano).
     pub program: u8,
     /// Initial clef of every staff; its length is the staff count.
@@ -631,10 +684,45 @@ impl Part {
             .unwrap_or(&self.name)
     }
 
+    /// Gives the part another transposition, rewriting its notes so they sound as before
+    /// (a part changed from flute to B♭ clarinet is written a major second higher).
+    pub fn retranspose(&mut self, to: Transposition) {
+        let from = self.transpose;
+        if from == to {
+            return;
+        }
+        let (c, d) = (
+            i32::from(from.chromatic) - i32::from(to.chromatic),
+            i32::from(from.diatonic) - i32::from(to.diatonic),
+        );
+        for pm in &mut self.measures {
+            for sm in &mut pm.staves {
+                for v in &mut sm.voices {
+                    for e in &mut v.events {
+                        for n in e.notes_mut() {
+                            n.set_pitch(n.pitch.transpose_interval(d, c));
+                        }
+                        // Chord symbols are written like the notes.
+                        if let Some(sym) = &mut e.chord_symbol {
+                            *sym = chord::transpose_symbol(sym, d, c);
+                        }
+                        for g in &mut e.grace {
+                            for p in &mut g.pitches {
+                                *p = p.transpose_interval(d, c);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        self.transpose = to;
+    }
+
     /// Replaces the instrument of the whole part: name, abbreviation, MIDI program and staves.
     /// Staves beyond the new instrument's count are removed (with their music); new ones start
     /// with whole-measure rests. The chosen sound goes back to automatic; volume and pan stay.
     pub fn change_instrument(&mut self, inst: &Instrument) {
+        self.retranspose(inst.transpose);
         self.name = inst.name.to_string();
         self.abbreviation = inst.abbreviation.to_string();
         self.program = inst.program;
@@ -1158,6 +1246,8 @@ pub struct Instrument {
     pub abbreviation: &'static str,
     pub program: u8,
     pub clefs: &'static [Clef],
+    /// How it sounds against what is written (none for most instruments).
+    pub transpose: Transposition,
 }
 
 /// The built-in instrument list (written for ScoreArt; names and GM programs are common knowledge).
@@ -1168,6 +1258,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Pno.",
         program: 0,
         clefs: &[Clef::Treble, Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "organ",
@@ -1175,6 +1266,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Org.",
         program: 19,
         clefs: &[Clef::Treble, Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "voice",
@@ -1182,6 +1274,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "V.",
         program: 52,
         clefs: &[Clef::Treble],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "soprano",
@@ -1189,6 +1282,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "S.",
         program: 52,
         clefs: &[Clef::Treble],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "alto",
@@ -1196,6 +1290,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "A.",
         program: 52,
         clefs: &[Clef::Treble],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "tenor",
@@ -1203,6 +1298,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "T.",
         program: 52,
         clefs: &[Clef::Treble8vb],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "bass-voice",
@@ -1210,6 +1306,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "B.",
         program: 52,
         clefs: &[Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "women",
@@ -1217,6 +1314,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "W.",
         program: 52,
         clefs: &[Clef::Treble, Clef::Treble],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "men",
@@ -1224,6 +1322,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "M.",
         program: 52,
         clefs: &[Clef::Treble8vb, Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "choir",
@@ -1231,6 +1330,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Ch.",
         program: 52,
         clefs: &[Clef::Treble, Clef::Treble, Clef::Treble8vb, Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "flute",
@@ -1238,6 +1338,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Fl.",
         program: 73,
         clefs: &[Clef::Treble],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "oboe",
@@ -1245,6 +1346,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Ob.",
         program: 68,
         clefs: &[Clef::Treble],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "bassoon",
@@ -1252,6 +1354,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Bsn.",
         program: 70,
         clefs: &[Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "violin",
@@ -1259,6 +1362,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Vln.",
         program: 40,
         clefs: &[Clef::Treble],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "viola",
@@ -1266,6 +1370,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Vla.",
         program: 41,
         clefs: &[Clef::Alto],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "cello",
@@ -1273,6 +1378,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Vc.",
         program: 42,
         clefs: &[Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "contrabass",
@@ -1280,6 +1386,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Cb.",
         program: 43,
         clefs: &[Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "guitar",
@@ -1287,6 +1394,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Gtr.",
         program: 24,
         clefs: &[Clef::Treble8vb],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "trombone",
@@ -1294,6 +1402,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Tbn.",
         program: 57,
         clefs: &[Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "tuba",
@@ -1301,15 +1410,16 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Tba.",
         program: 58,
         clefs: &[Clef::Bass],
+        transpose: Transposition::NONE,
     },
-    // Instruments read as they sound (no transposition needed; the recorder and glockenspiel
-    // play an octave or two higher, as is usual, here at written pitch).
+    // The recorder sounds an octave higher than written, the glockenspiel two.
     Instrument {
         id: "recorder",
         name: "Recorder",
         abbreviation: "Rec.",
         program: 74,
         clefs: &[Clef::Treble],
+        transpose: Transposition::new(12, 7),
     },
     Instrument {
         id: "ukulele",
@@ -1317,6 +1427,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Uk.",
         program: 24,
         clefs: &[Clef::Treble],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "harp",
@@ -1324,6 +1435,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Hp.",
         program: 46,
         clefs: &[Clef::Treble, Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "accordion",
@@ -1331,6 +1443,7 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Acc.",
         program: 21,
         clefs: &[Clef::Treble, Clef::Bass],
+        transpose: Transposition::NONE,
     },
     Instrument {
         id: "glockenspiel",
@@ -1338,6 +1451,56 @@ pub const INSTRUMENTS: &[Instrument] = &[
         abbreviation: "Glsp.",
         program: 9,
         clefs: &[Clef::Treble],
+        transpose: Transposition::new(24, 14),
+    },
+    // Transposing instruments: written in a key of their own.
+    Instrument {
+        id: "trumpet",
+        name: "Trumpet in B♭",
+        abbreviation: "Tpt.",
+        program: 56,
+        clefs: &[Clef::Treble],
+        transpose: Transposition::new(-2, -1),
+    },
+    Instrument {
+        id: "clarinet",
+        name: "Clarinet in B♭",
+        abbreviation: "Cl.",
+        program: 71,
+        clefs: &[Clef::Treble],
+        transpose: Transposition::new(-2, -1),
+    },
+    Instrument {
+        id: "alto-sax",
+        name: "Alto Saxophone",
+        abbreviation: "A. Sax.",
+        program: 65,
+        clefs: &[Clef::Treble],
+        transpose: Transposition::new(-9, -5),
+    },
+    Instrument {
+        id: "tenor-sax",
+        name: "Tenor Saxophone",
+        abbreviation: "T. Sax.",
+        program: 66,
+        clefs: &[Clef::Treble],
+        transpose: Transposition::new(-14, -8),
+    },
+    Instrument {
+        id: "horn",
+        name: "Horn in F",
+        abbreviation: "Hn.",
+        program: 60,
+        clefs: &[Clef::Treble],
+        transpose: Transposition::new(-7, -4),
+    },
+    Instrument {
+        id: "bass-guitar",
+        name: "Bass Guitar",
+        abbreviation: "B. Gtr.",
+        program: 33,
+        clefs: &[Clef::Bass],
+        transpose: Transposition::new(-12, -7),
     },
 ];
 
@@ -1388,6 +1551,7 @@ impl Score {
             abbreviation: inst.abbreviation.to_string(),
             program: inst.program,
             clefs: inst.clefs.to_vec(),
+            transpose: inst.transpose,
             measures: Vec::new(),
             sound: Default::default(),
             hidden: Vec::new(),
@@ -1405,6 +1569,16 @@ impl Score {
             .rev()
             .find_map(|m| m.time)
             .unwrap_or_default()
+    }
+
+    /// The key `part` is written in at `measure`: the score's key, or a transposing
+    /// instrument's own (a B♭ trumpet in D major where the score is in C major).
+    pub fn part_key_at(&self, part: usize, measure: usize) -> KeySig {
+        let key = self.key_at(measure);
+        match self.parts.get(part) {
+            Some(p) if !p.transpose.is_none() => p.transpose.written_key(key),
+            _ => key,
+        }
     }
 
     pub fn key_at(&self, measure: usize) -> KeySig {

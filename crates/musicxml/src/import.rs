@@ -990,6 +990,8 @@ fn read_part(
     let mut staves: usize = 1;
     let mut hidden: Vec<bool> = Vec::new();
     let mut small: Vec<bool> = Vec::new();
+    // A transposing instrument: how it sounds against what is written.
+    let mut transpose = scoreart_model::Transposition::NONE;
     let mut clefs: BTreeMap<usize, Clef> = BTreeMap::new();
     let mut measures: Vec<PartMeasure> = Vec::new();
     // Open lines: (staff, voice, family, number) for note lines; (staff, key) for directions.
@@ -1040,6 +1042,15 @@ fn read_part(
                     }
                 }
                 "attributes" => {
+                    if let Some(t) = c.child("transpose") {
+                        let n = |k: &str| t.child_num(k).filter(|v| v.is_finite()).unwrap_or(0.0);
+                        // An octave change counts as twelve semitones and seven steps.
+                        let oct = n("octave-change");
+                        transpose = scoreart_model::Transposition::new(
+                            (n("chromatic") + 12.0 * oct).clamp(-48.0, 48.0) as i8,
+                            (n("diatonic") + 7.0 * oct).clamp(-28.0, 28.0) as i8,
+                        );
+                    }
                     if let Some(d) = c.child_num("divisions") {
                         divisions = (d as u64).clamp(1, 1_000_000);
                     }
@@ -1079,7 +1090,12 @@ fn read_part(
                         if let Some(k) = c.child("key")
                             && let Some(f) = k.child_num("fifths")
                         {
-                            info.key = Some(KeySig::new(f as i32));
+                            // The score's key sounds; a transposing part writes its own.
+                            let inverse = scoreart_model::Transposition::new(
+                                transpose.chromatic.saturating_neg(),
+                                transpose.diatonic.saturating_neg(),
+                            );
+                            info.key = Some(inverse.written_key(KeySig::new(f as i32)));
                         }
                         if let Some(ts) = c.child("time") {
                             let (beats, bt) = time_of(ts);
@@ -1484,10 +1500,10 @@ fn read_part(
                                         words_size = k
                                             .attr("font-size")
                                             .and_then(|v| v.trim().parse::<f64>().ok())
-                                            .filter(|v| {
-                                                v.is_finite() && *v >= 1.0 && (*v - 10.0).abs() > 0.01
-                                            })
-                                            .map(|v| v.round().min(96.0) as u8);
+                                            .filter(|v| v.is_finite() && *v >= 1.0)
+                                            .map(|v| v.round().min(96.0) as u8)
+                                            // 10 pt is what staff text has anyway.
+                                            .filter(|z| *z != 10);
                                     }
                                     if !w.is_empty() {
                                         words_here = Some(match words_here.take() {
@@ -2149,6 +2165,7 @@ fn read_part(
         abbreviation,
         program,
         clefs: clef_list,
+        transpose: transpose.clamped(),
         measures,
         sound: Default::default(),
         hidden,

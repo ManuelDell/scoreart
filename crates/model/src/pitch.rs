@@ -200,6 +200,21 @@ impl Pitch {
     }
 
     /// Up or down by semitones, re-spelled for `key`.
+    /// Moved by an interval: `steps` letter names and `semitones` (a major second up: 1 and 2),
+    /// keeping the spelling — B♭ up a major second is C, not B♯. Spellings beyond a double
+    /// sharp or flat fall back to the nearest simpler one.
+    pub fn transpose_interval(self, steps: i32, semitones: i32) -> Pitch {
+        let target = i32::from(self.midi()) + semitones;
+        let d = self.diatonic() + steps;
+        let natural = Pitch::from_diatonic(d, 0);
+        let alter = target - i32::from(natural.midi());
+        if (-2..=2).contains(&alter) {
+            Pitch::from_diatonic(d, alter as i8)
+        } else {
+            Pitch::from_midi(target.clamp(0, 127), KeySig::default())
+        }
+    }
+
     pub fn transpose_chromatic(self, semitones: i32, key: KeySig) -> Pitch {
         let m = i32::from(self.midi()) + semitones;
         Pitch::from_midi(m.clamp(0, 127), key)

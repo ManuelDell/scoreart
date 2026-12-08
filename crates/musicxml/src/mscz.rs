@@ -10,8 +10,8 @@ use scoreart_model::marks::MARKS;
 use scoreart_model::{
     Anchor, Arpeggio, Articulation, Barline, BeatUnit, Clef, Duration, Dynamic, Event, Grace, HAlign, Jump,
     KeySig, MeasureInfo, Meta, Note, NoteHead, NoteValue, Part, PartMeasure, Pitch, Placement, Score,
-    Spanner, SpannerKind, StaffMeasure, Step, TPQ, Tempo, TimeSig, TimeSymbol, Tremolo, Tuplet, VAlign,
-    Voice, clip, limits,
+    Spanner, SpannerKind, StaffMeasure, Step, TPQ, Tempo, TimeSig, TimeSymbol, Transposition, Tremolo,
+    Tuplet, VAlign, Voice, clip, limits,
 };
 
 use crate::Error;
@@ -50,6 +50,21 @@ fn tpc_spelling(tpc: i32) -> (Step, i8) {
     let step = Step::from_index((k * 4).rem_euclid(7));
     let alter = (k + 1).div_euclid(7).clamp(-2, 2) as i8;
     (step, alter)
+}
+
+/// A note as written for a transposing instrument. MuseScore stores the sounding pitch and
+/// spelling (`pitch`, `tpc`) and the written spelling as `tpc2` when it differs.
+fn written_pitch(n: &Element, tr: Transposition) -> Pitch {
+    let midi = n.child_num("pitch").unwrap_or(60.0) as i32;
+    let tpc = n.child_num("tpc").map(|v| v as i32);
+    if tr.is_none() {
+        return pitch_of(midi, tpc);
+    }
+    let written = midi - i32::from(tr.chromatic);
+    match n.child_num("tpc2") {
+        Some(t2) => pitch_of(written, Some(t2 as i32)),
+        None => pitch_of(midi, tpc).transpose_interval(-i32::from(tr.diatonic), -i32::from(tr.chromatic)),
+    }
 }
 
 fn pitch_of(midi: i32, tpc: Option<i32>) -> Pitch {
@@ -435,6 +450,14 @@ pub fn from_mscx_styled(xml: &str, mss: Option<&str>) -> Result<Score, Error> {
             abbreviation: clip(&abbreviation),
             program,
             clefs,
+            transpose: Transposition::new(
+                inst.and_then(|i| i.child_num("transposeChromatic"))
+                    .unwrap_or(0.0)
+                    .clamp(-48.0, 48.0) as i8,
+                inst.and_then(|i| i.child_num("transposeDiatonic"))
+                    .unwrap_or(0.0)
+                    .clamp(-28.0, 28.0) as i8,
+            ),
             measures: Vec::new(),
             sound: Default::default(),
             hidden,
@@ -458,6 +481,7 @@ pub fn from_mscx_styled(xml: &str, mss: Option<&str>) -> Result<Score, Error> {
         let Some(&(pi, si)) = st.attr("id").and_then(|id| staff_map.get(id)) else {
             continue;
         };
+        let part_tr = score.parts.get(pi).map_or(Transposition::NONE, |p| p.transpose);
         let top_staff = first_staff;
         first_staff = false;
         // Frames (only on the first staff): the title frame before the first measure gives the
@@ -659,12 +683,21 @@ pub fn from_mscx_styled(xml: &str, mss: Option<&str>) -> Result<Score, Error> {
                             clef_now = Some(clef);
                         }
                         "KeySig" if top_staff && vi == 0 => {
-                            let k = c
-                                .child_num("concertKey")
-                                .or_else(|| c.child_num("accidental"))
-                                .unwrap_or(0.0) as i32;
+                            // Older files give only the written key of the staff.
+                            let key = match c.child_num("concertKey") {
+                                Some(k) => KeySig::new(k as i32),
+                                None => {
+                                    let back = Transposition::new(
+                                        part_tr.chromatic.saturating_neg(),
+                                        part_tr.diatonic.saturating_neg(),
+                                    );
+                                    back.written_key(KeySig::new(
+                                        c.child_num("accidental").unwrap_or(0.0) as i32
+                                    ))
+                                }
+                            };
                             if let Some(info) = score.measures.get_mut(mi) {
-                                info.key = Some(KeySig::new(k));
+                                info.key = Some(key);
                             }
                         }
                         "TimeSig" if top_staff && vi == 0 => {
@@ -931,12 +964,7 @@ pub fn from_mscx_styled(xml: &str, mss: Option<&str>) -> Result<Score, Error> {
                             if let Some((value, slash)) = grace {
                                 let pitches: Vec<Pitch> = c
                                     .children_named("Note")
-                                    .map(|n| {
-                                        pitch_of(
-                                            n.child_num("pitch").unwrap_or(60.0) as i32,
-                                            n.child_num("tpc").map(|v| v as i32),
-                                        )
-                                    })
+                                    .map(|n| written_pitch(n, part_tr))
                                     .collect();
                                 if !pitches.is_empty() && graces.len() < limits::MAX_GRACE {
                                     graces.push(Grace {
@@ -1015,10 +1043,7 @@ pub fn from_mscx_styled(xml: &str, mss: Option<&str>) -> Result<Score, Error> {
                                 }
                                 let mut notes = Vec::new();
                                 for n in c.children_named("Note").take(limits::MAX_CHORD_NOTES) {
-                                    let p = pitch_of(
-                                        n.child_num("pitch").unwrap_or(60.0) as i32,
-                                        n.child_num("tpc").map(|v| v as i32),
-                                    );
+                                    let p = written_pitch(n, part_tr);
                                     let mut note = Note::new(p);
                                     note.tie = n.has("Tie")
                                         || n.children_named("Spanner")

@@ -635,12 +635,12 @@ pub fn write_laid_out(score: &Score, starts: &[(usize, bool)]) -> String {
         );
         let _ = writeln!(
             x,
-            "      <midi-instrument id=\"{}-I1\"><midi-program>{}</midi-program><volume>{}</volume><pan>{}</pan></midi-instrument>",
+            "      <midi-instrument id=\"{}-I1\"><midi-program>{}</midi-program><volume>{}</volume><pan>{:.1}</pan></midi-instrument>",
             esc(&p.id),
             u32::from(p.program) + 1,
             p.sound.volume.min(100),
-            // MusicXML pans in degrees: -90 left … 90 right.
-            i32::from(p.sound.pan.clamp(-100, 100)) * 9 / 10
+            // MusicXML pans in degrees: -90 left … 90 right; one decimal reads back exactly.
+            f64::from(p.sound.pan.clamp(-100, 100)) * 0.9
         );
         x.push_str("    </score-part>\n");
     }
@@ -732,7 +732,9 @@ pub fn write_laid_out(score: &Score, starts: &[(usize, bool)]) -> String {
                 if mi == 0 {
                     let _ = write!(x, "<divisions>{div}</divisions>");
                 }
-                if let Some(k) = info.key {
+                if info.key.is_some() {
+                    // A transposing instrument is written in its own key.
+                    let k = score.part_key_at(pi, mi);
                     let _ = write!(x, "<key><fifths>{}</fifths></key>", k.fifths);
                 }
                 if let Some(t) = info.time {
@@ -770,6 +772,23 @@ pub fn write_laid_out(score: &Score, starts: &[(usize, bool)]) -> String {
                             } else {
                                 ""
                             }
+                        );
+                    }
+                    if !p.transpose.is_none() {
+                        // Whole octaves apart, as the standard writes them (a tenor saxophone:
+                        // a major second and an octave down).
+                        let (c, d) = (i32::from(p.transpose.chromatic), i32::from(p.transpose.diatonic));
+                        let oct = c / 12;
+                        let octave = if oct != 0 {
+                            format!("<octave-change>{oct}</octave-change>")
+                        } else {
+                            String::new()
+                        };
+                        let _ = write!(
+                            x,
+                            "<transpose><diatonic>{}</diatonic><chromatic>{}</chromatic>{octave}</transpose>",
+                            d - 7 * oct,
+                            c - 12 * oct
                         );
                     }
                 } else {

@@ -158,3 +158,71 @@ fn secondary_voice_created_on_demand() {
     assert_eq!(s.staff_measure(0, 0, 0).unwrap().voices.len(), 2);
     assert_eq!(s.voice(0, 0, 0, 1).unwrap().ticks(), TPQ * 4);
 }
+
+#[test]
+fn written_keys_of_transposing_instruments() {
+    let bb = Transposition::new(-2, -1);
+    assert_eq!(
+        bb.written_key(KeySig::new(0)).fifths,
+        2,
+        "C major: a B♭ trumpet reads D major"
+    );
+    assert_eq!(bb.written_key(KeySig::new(-2)).fifths, 0);
+    let eb = Transposition::new(-9, -5);
+    assert_eq!(eb.written_key(KeySig::new(0)).fifths, 3, "alto sax: A major");
+    assert_eq!(
+        Transposition::new(-14, -8).written_key(KeySig::new(0)).fifths,
+        2,
+        "tenor sax"
+    );
+    assert_eq!(
+        Transposition::new(-7, -4).written_key(KeySig::new(0)).fifths,
+        1,
+        "horn in F"
+    );
+    assert_eq!(
+        Transposition::new(12, 7).written_key(KeySig::new(3)).fifths,
+        3,
+        "octaves only"
+    );
+    assert_eq!(
+        Transposition::NONE.written_key(KeySig::new(7)).fifths,
+        7,
+        "C♯ major stays"
+    );
+    // Six sharps rather than more.
+    assert_eq!(bb.written_key(KeySig::new(5)).fifths, -5);
+}
+
+#[test]
+fn changing_to_a_transposing_instrument_keeps_the_sound() {
+    let flute = instrument("flute").unwrap();
+    let mut s = Score::new("T", &[flute], TimeSig::default(), KeySig::new(-1), 1);
+    let kind = EventKind::Chord(vec![Note::new(Pitch::new(Step::B, -1, 4))]);
+    s.overwrite(Pos::default(), kind, q()).unwrap();
+    if let Some(e) = s.parts[0].measures[0].staves[0].voices[0].events.first_mut() {
+        e.chord_symbol = Some("Bb7/D".into());
+    }
+    let before = s.voice(0, 0, 0, 0).unwrap().events[0].notes()[0].pitch.midi();
+    s.parts[0].change_instrument(instrument("clarinet").unwrap());
+    assert_eq!(s.part_key_at(0, 0).fifths, 1, "F major reads G major");
+    let e = &s.voice(0, 0, 0, 0).unwrap().events[0];
+    let p = e.notes()[0].pitch;
+    assert_eq!((p.step, p.alter, p.octave), (Step::C, 0, 5));
+    assert_eq!(
+        i32::from(p.midi()) + i32::from(s.parts[0].transpose.chromatic),
+        i32::from(before)
+    );
+    assert_eq!(e.chord_symbol.as_deref(), Some("C7/E"));
+    // And back.
+    s.parts[0].change_instrument(flute);
+    let p = s.voice(0, 0, 0, 0).unwrap().events[0].notes()[0].pitch;
+    assert_eq!((p.step, p.alter, p.octave), (Step::B, -1, 4));
+}
+
+#[test]
+fn chord_symbols_transpose() {
+    assert_eq!(chord::transpose_symbol("F#m7", -1, -2), "Em7");
+    assert_eq!(chord::transpose_symbol("Ebmaj7", 1, 2), "Fmaj7");
+    assert_eq!(chord::transpose_symbol("N.C.", 1, 2), "N.C.");
+}

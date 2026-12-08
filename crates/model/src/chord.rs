@@ -228,6 +228,60 @@ impl ChordTones {
     }
 }
 
+/// A note name at the start of `s` as step and alteration, and how many bytes it takes.
+fn spelled_name(s: &str) -> Option<(crate::Step, i8, usize)> {
+    let c = s.chars().next()?;
+    let step = crate::Step::from_letter(match c.to_ascii_uppercase() {
+        'H' => 'B',
+        u => u,
+    })?;
+    let mut alter = 0i8;
+    let mut used = c.len_utf8();
+    for a in s[used..].chars() {
+        match a {
+            '#' | '♯' => alter += 1,
+            'b' | '♭' => alter -= 1,
+            _ => break,
+        }
+        used += a.len_utf8();
+    }
+    Some((step, alter.clamp(-2, 2), used))
+}
+
+fn spell(step: crate::Step, alter: i8) -> String {
+    let acc = match alter {
+        2 => "##",
+        1 => "#",
+        -1 => "b",
+        -2 => "bb",
+        _ => "",
+    };
+    format!("{}{acc}", step.letter())
+}
+
+fn shift_name(s: &str, steps: i32, semitones: i32) -> Option<(String, usize)> {
+    let (step, alter, used) = spelled_name(s)?;
+    let p = crate::Pitch::new(step, alter, 4).transpose_interval(steps, semitones);
+    Some((spell(p.step, p.alter), used))
+}
+
+/// A chord symbol moved by an interval (`steps` letter names, `semitones` half steps), root
+/// and bass note respelled: "Bb7/D" a major second up is "C7/E". Text that does not start
+/// with a note name stays as it is.
+pub fn transpose_symbol(symbol: &str, steps: i32, semitones: i32) -> String {
+    let Some((root, used)) = shift_name(symbol, steps, semitones) else {
+        return symbol.to_string();
+    };
+    let rest = &symbol[used..];
+    if let Some(i) = rest.rfind('/')
+        && let Some((bass, n)) = shift_name(&rest[i + 1..], steps, semitones)
+        && n == rest.len() - i - 1
+    {
+        return format!("{root}{}/{bass}", &rest[..i]);
+    }
+    format!("{root}{rest}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::chord_tones;

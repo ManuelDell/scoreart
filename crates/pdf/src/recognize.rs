@@ -1248,6 +1248,7 @@ impl Reader {
                 abbreviation: String::new(),
                 program,
                 clefs: vec![Clef::Treble; staves.len()],
+                transpose: Default::default(),
                 measures: Vec::new(),
                 sound: PartSound::default(),
                 hidden: Vec::new(),

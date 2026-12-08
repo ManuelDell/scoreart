@@ -263,3 +263,38 @@ fn sections_and_spacers_round_trip() {
     assert_eq!((sec.pause, sec.restart_numbers), (0.0, true));
     assert_eq!(other.measure_number(3), 1);
 }
+
+#[test]
+fn transposing_parts_round_trip() {
+    let insts = [instrument("tenor-sax").unwrap(), instrument("trumpet").unwrap()];
+    let s = Score::new("T", &insts, TimeSig::default(), KeySig::new(-3), 2);
+    let xml = to_string(&s);
+    assert!(
+        xml.contains("<octave-change>-1</octave-change>"),
+        "tenor sax: a ninth as second plus octave"
+    );
+    let back = from_str(&xml).unwrap();
+    assert_eq!(back.parts[0].transpose, Transposition::new(-14, -8));
+    assert_eq!(back.parts[1].transpose, Transposition::new(-2, -1));
+    assert_eq!(
+        back.key_at(0).fifths,
+        -3,
+        "concert key read back from the written one"
+    );
+    assert_eq!(
+        back.part_key_at(1, 0).fifths,
+        -1,
+        "B♭ trumpet in E♭ major reads F major"
+    );
+}
+
+#[test]
+fn pan_survives_saving_again_and_again() {
+    let flute = instrument("flute").unwrap();
+    for pan in -100i8..=100 {
+        let mut s = Score::new("P", &[flute], TimeSig::default(), KeySig::default(), 1);
+        s.parts[0].sound.pan = pan;
+        let back = from_str(&to_string(&s)).unwrap();
+        assert_eq!(back.parts[0].sound.pan, pan);
+    }
+}

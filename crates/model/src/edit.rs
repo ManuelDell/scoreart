@@ -394,8 +394,10 @@ impl Score {
     pub fn transpose(&mut self, semitones: i32) {
         let keys: Vec<_> = (0..self.measures.len()).map(|m| self.key_at(m)).collect();
         for p in &mut self.parts {
+            let tr = p.transpose;
             for (m, pm) in p.measures.iter_mut().enumerate() {
-                let key = keys.get(m).copied().unwrap_or_default();
+                // Spelled in the key the part is written in.
+                let key = tr.written_key(keys.get(m).copied().unwrap_or_default());
                 for sm in &mut pm.staves {
                     for v in &mut sm.voices {
                         for e in &mut v.events {

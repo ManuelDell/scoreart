@@ -132,9 +132,17 @@ impl ScoreApp {
         let Some(e) = self.session.score.event(ev) else {
             return;
         };
+        // Heard as it sounds (a transposing instrument's written note sounds elsewhere).
+        let tr = self
+            .session
+            .score
+            .parts
+            .get(ev.part)
+            .map_or(0, |p| i32::from(p.transpose.chromatic));
+        let sounding = |k: u8| (i32::from(k) + tr).clamp(0, 127) as u8;
         let keys: Vec<u8> = match note.and_then(|n| e.notes().get(n)) {
-            Some(n) => vec![n.pitch.midi()],
-            None => e.notes().iter().map(|n| n.pitch.midi()).collect(),
+            Some(n) => vec![sounding(n.pitch.midi())],
+            None => e.notes().iter().map(|n| sounding(n.pitch.midi())).collect(),
         };
         if keys.is_empty() {
             return;

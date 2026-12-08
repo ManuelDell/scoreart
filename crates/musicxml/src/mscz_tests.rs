@@ -1032,3 +1032,47 @@ fn tempo_unit_and_staff_text_layout() {
     assert_eq!(be[1].text_place, ev[1].text_place);
     assert_eq!(back.measures[0].tempo, s.measures[0].tempo);
 }
+
+/// A B♭ clarinet: MuseScore stores the sounding pitch; the part keeps the written one.
+const CLARINET: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.40">
+  <Score>
+    <Division>480</Division>
+    <Part id="1"><Staff id="1"/><trackName>Clarinet in B♭</trackName>
+      <Instrument id="bb-clarinet"><longName>Clarinet in B♭</longName>
+        <transposeDiatonic>-1</transposeDiatonic><transposeChromatic>-2</transposeChromatic>
+        <Channel><program value="71"/></Channel></Instrument></Part>
+    <Staff id="1">
+      <Measure>
+        <voice>
+          <KeySig><concertKey>-1</concertKey></KeySig>
+          <TimeSig><sigN>2</sigN><sigD>4</sigD></TimeSig>
+          <Chord><durationType>quarter</durationType><Note><pitch>58</pitch><tpc>12</tpc><tpc2>14</tpc2></Note></Chord>
+          <Chord><durationType>quarter</durationType><Note><pitch>63</pitch><tpc>11</tpc></Note></Chord>
+        </voice>
+      </Measure>
+    </Staff>
+  </Score>
+</museScore>
+"#;
+
+#[test]
+fn reads_transposing_instruments_as_written() {
+    let s = from_bytes(&mscz(CLARINET)).unwrap();
+    assert_eq!(s.parts[0].transpose, Transposition::new(-2, -1));
+    assert_eq!(s.key_at(0).fifths, -1, "the concert key stays F major");
+    assert_eq!(s.part_key_at(0, 0).fifths, 1, "written in G major");
+    let v = s.voice(0, 0, 0, 0).unwrap();
+    let p = v.events[0].notes()[0].pitch;
+    assert_eq!(
+        (p.step, p.alter, p.octave),
+        (Step::C, 0, 4),
+        "sounding B♭3 is written C4"
+    );
+    let p = v.events[1].notes()[0].pitch;
+    assert_eq!(
+        (p.step, p.alter, p.octave),
+        (Step::F, 0, 4),
+        "E♭4 without tpc2 is written F4"
+    );
+}

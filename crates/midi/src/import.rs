@@ -95,6 +95,7 @@ static FALLBACK: Instrument = Instrument {
     abbreviation: "Pno.",
     program: 0,
     clefs: &[Clef::Treble, Clef::Bass],
+    transpose: scoreart_model::Transposition::NONE,
 };
 
 /// Reads a Standard MIDI File.

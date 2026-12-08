@@ -213,6 +213,8 @@ impl Score {
                     abbreviation: String::new(),
                     program: 0,
                     clefs: Vec::new(),
+                    // The music as the old part wrote it; becoming `inst` rewrites it.
+                    transpose: old.transpose,
                     measures: rebuild(&old, &new_map, n),
                     sound: PartSound::default(),
                     hidden: Vec::new(),
@@ -335,6 +337,7 @@ fn become_instrument(p: &mut Part, inst: &Instrument) {
     p.name = inst.name.to_string();
     p.abbreviation = inst.abbreviation.to_string();
     p.program = inst.program;
+    p.retranspose(inst.transpose);
     p.clefs = inst.clefs.to_vec();
     if p.clefs.is_empty() {
         p.clefs.push(crate::Clef::Treble);

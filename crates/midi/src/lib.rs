@@ -491,6 +491,8 @@ pub fn sequence(score: &Score) -> Sequence {
                                 _ => None,
                             })
                             .sum();
+                        // A transposing instrument sounds away from what is written.
+                        let shift = shift + i32::from(part.transpose.chromatic);
                         let sound = |k: u8| (i32::from(k) + shift).clamp(0, 127) as u8;
                         // Grace notes take a little time from the start of the note.
                         let mut start = t + sw_start;
@@ -736,6 +738,8 @@ fn harmony(score: &Score, played: &[(usize, u64)], end: u64, notes: &mut Vec<Pla
                 continue;
             }
             for key in tones.keys() {
+                // Chord symbols of a transposing instrument are written for it too.
+                let key = (i32::from(key) + i32::from(part.transpose.chromatic)).clamp(0, 127) as u8;
                 notes.push(PlayNote {
                     start,
                     ticks: stop - start,
@@ -1027,6 +1031,18 @@ mod tests {
         let secs = seq.seconds_at(u64::from(TPQ) * 4);
         assert!((secs - 2.4).abs() < 1e-9, "4 quarters at 100 bpm");
         assert_eq!(seq.tick_at(secs), u64::from(TPQ) * 4);
+    }
+
+    #[test]
+    fn transposing_instruments_sound_at_concert_pitch() {
+        let trumpet = instrument("trumpet").unwrap();
+        let mut s = Score::new("T", &[trumpet], TimeSig::default(), KeySig::default(), 1);
+        let kind = EventKind::Chord(vec![Note::new(Pitch::new(Step::D, 0, 5))]);
+        s.overwrite(Pos::default(), kind, Duration::new(NoteValue::Quarter, 0))
+            .unwrap();
+        let seq = sequence(&s);
+        assert_eq!(seq.notes.len(), 1);
+        assert_eq!(seq.notes[0].key, 72, "a written D5 sounds C5");
     }
 
     #[test]
