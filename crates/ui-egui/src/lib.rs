@@ -249,6 +249,8 @@ pub struct ScoreApp {
     pub(crate) note_drag: Option<canvas::NoteDrag>,
     /// A staff text or dynamic being dragged.
     pub(crate) mark_drag: Option<canvas::MarkDrag>,
+    /// The text of the dialog's field is selected when it next shows (typing replaces it).
+    pub(crate) select_dialog_text: bool,
     /// A rehearsal mark, segno/coda or jump being dragged.
     pub(crate) measure_mark_drag: Option<canvas::MeasureMarkDrag>,
     /// A line (hairpin, slur …) being dragged.
@@ -341,6 +343,7 @@ impl ScoreApp {
             midi: Default::default(),
             note_drag: None,
             mark_drag: None,
+            select_dialog_text: false,
             measure_mark_drag: None,
             line_drag: None,
             block_drag: None,

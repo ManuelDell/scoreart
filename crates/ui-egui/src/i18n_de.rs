@@ -1408,4 +1408,8 @@ pub const DE: &[(&str, &str)] = &[
     ),
     ("Choose file…", "Datei auswählen…"),
     ("or drop it here", "oder hierher ziehen"),
+    (
+        "Space: next note · - : next syllable · Enter: done",
+        "Leertaste: nächste Note · - : nächste Silbe · Enter: fertig",
+    ),
 ];

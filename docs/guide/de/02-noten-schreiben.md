@@ -44,8 +44,10 @@ einer Begleitung. Wähle die Stimme vor dem Schreiben mit den farbigen Knöpfen 
 
 ## Liedtext
 
-Wähle eine Note und drücke `Strg+L`, dann tippe ihre Silbe. Endet eine Silbe mit `-`, wird sie
-mit einem Bindestrich an die nächste angeschlossen („Freu-“ „de“). Der Reiter *Eigenschaften*
+Wähle eine Note und drücke `Strg+L`, dann tippe einfach den Text: Die `Leertaste` springt zur
+nächsten Note, `-` ebenso und verbindet die Silben mit einem Bindestrich („Freu-de, schö-ner“).
+Pausen und übergebundene Noten werden übersprungen. Eine ganze Zeile lässt sich auf einmal
+einfügen; sie wird auf die Noten verteilt. `Enter` oder `Esc` beendet die Eingabe. Der Reiter *Eigenschaften*
 der Seitenleiste zeigt den Liedtext der gewählten Note und die Strophe, an der du schreibst;
 eine Note kann mehrere Strophen tragen.
 

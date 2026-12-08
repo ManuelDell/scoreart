@@ -43,8 +43,10 @@ writing.
 
 ## Lyrics
 
-Select a note and press `Ctrl+L`, then type its syllable. End a syllable with `-` to join it to
-the next one with a hyphen ("Freu-" "de"). The *Properties* tab of the side panel shows the
+Select a note and press `Ctrl+L`, then just type the words: `Space` moves on to the next note,
+`-` too and joins the syllables with a hyphen ("Freu-de, schö-ner"). Rests and notes tied over
+are skipped. A whole line can be pasted at once; it is spread over the notes. `Enter` or `Esc`
+ends it. The *Properties* tab of the side panel shows the
 lyrics of the selected note and the verse you are writing; a note can carry several verses.
 
 ## Selecting

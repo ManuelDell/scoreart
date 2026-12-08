@@ -1458,6 +1458,62 @@ pub fn properties_content(app: &mut ScoreApp, ui: &mut egui::Ui) {
         });
 }
 
+/// Typed lyrics split into syllables: each ends at a space or a hyphen (kept, so it joins the
+/// next syllable); what follows the last one is still being typed.
+fn split_syllables(text: &str) -> (Vec<String>, String) {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for c in text.chars() {
+        match c {
+            ' ' => {
+                if !cur.trim().trim_matches('-').is_empty() {
+                    out.push(std::mem::take(&mut cur).trim().to_string());
+                }
+                cur.clear();
+            }
+            '-' if !cur.trim().trim_matches('-').is_empty() => {
+                cur.push('-');
+                out.push(std::mem::take(&mut cur).trim().to_string());
+            }
+            _ => cur.push(c),
+        }
+    }
+    (out, cur.trim_start().to_string())
+}
+
+/// Selects the next note of the voice that takes a syllable (rests and notes tied over from the
+/// one before are skipped); false when there is none.
+fn next_sung_note(app: &mut ScoreApp) -> bool {
+    for _ in 0..256 {
+        let before = app.session.selected_event();
+        app.run("select.next", json!({}));
+        let Some(ev) = app.session.selected_event() else {
+            return false;
+        };
+        if Some(ev) == before {
+            return false;
+        }
+        let score = &app.session.score;
+        let Some(e) = score.event(ev) else { return false };
+        if e.is_rest() {
+            continue;
+        }
+        let tied_over = score
+            .prev_event(ev)
+            .and_then(|p| score.event(p))
+            .is_some_and(|p| {
+                !e.notes().is_empty()
+                    && e.notes()
+                        .iter()
+                        .all(|n| p.notes().iter().any(|q| q.tie && q.pitch == n.pitch))
+            });
+        if !tied_over {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn open_lyric_dialog(app: &mut ScoreApp) {
     let current = app
         .session
@@ -1472,6 +1528,7 @@ pub fn open_lyric_dialog(app: &mut ScoreApp) {
             key: "text",
             value: current,
         });
+        app.select_dialog_text = true;
     } else {
         app.session.status = t("Select a note first").into();
     }
@@ -1608,22 +1665,84 @@ pub fn dialogs(app: &mut ScoreApp, ctx: &egui::Context) {
             key,
             mut value,
         } => {
+            let lyric = command == "note.lyric";
             let resp = egui::Modal::new(egui::Id::unique("text_dialog")).show(ctx, |ui| {
                 ui.set_width(320.0);
                 ui.heading(title);
-                let r = ui.text_edit_singleline(&mut value);
-                r.request_focus();
+                if lyric {
+                    ui.label(RichText::new(t("Space: next note · - : next syllable · Enter: done")).small());
+                }
+                let r = ui.add(egui::TextEdit::singleline(&mut value).id_salt("text_dialog_field"));
+                // What is there already is selected: typing replaces it (also after moving on to
+                // the next note's syllable).
+                if std::mem::take(&mut app.select_dialog_text) {
+                    let mut st = egui::text_edit::TextEditState::load(ui.ctx(), r.id).unwrap_or_default();
+                    let n = value.chars().count();
+                    st.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+                        egui::text::CCursor::new(0),
+                        egui::text::CCursor::new(n),
+                    )));
+                    st.store(ui.ctx(), r.id);
+                }
+                // Enter ends the edit (the field gives up its focus): check that before taking
+                // the focus back for the next frame, or Enter would never confirm.
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if !enter {
+                    r.request_focus();
+                }
+                let typed = r.changed();
                 ui.horizontal(|ui| {
                     (
                         ui.button(t("OK")).clicked() || enter,
                         ui.button(t("Cancel")).clicked(),
+                        typed,
                     )
                 })
                 .inner
             });
-            let (ok, cancel) = resp.inner;
-            if ok {
+            let (ok, cancel, typed) = resp.inner;
+            // Lyrics as they are typed: a space takes the syllable and goes on to the next note,
+            // a hyphen too (joining the syllables).
+            // Only what was just typed moves on (a syllable that already ends in "-" does not).
+            let advance = lyric && typed && !ok && !cancel && !split_syllables(&value).0.is_empty();
+            if advance {
+                // Each syllable typed (or pasted, a whole line at once) to the next note.
+                let (syllables, rest) = split_syllables(&value);
+                let mut more = true;
+                for (i, syl) in syllables.iter().enumerate() {
+                    app.run("note.lyric", json!({ key: syl, "verse": app.fields.verse + 1 }));
+                    more = next_sung_note(app);
+                    if !more || i + 1 == syllables.len() {
+                        break;
+                    }
+                }
+                if more && !rest.is_empty() {
+                    app.dialog = Some(Dialog::Text {
+                        title,
+                        command,
+                        key,
+                        value: rest,
+                    });
+                    return;
+                }
+                if more {
+                    let current = app
+                        .session
+                        .selected_event()
+                        .and_then(|e| app.session.score.event(e))
+                        .and_then(|e| e.lyric(app.fields.verse).map(str::to_string))
+                        .unwrap_or_default();
+                    app.dialog = Some(Dialog::Text {
+                        title,
+                        command,
+                        key,
+                        value: current,
+                    });
+                    app.select_dialog_text = true;
+                    return;
+                }
+                close = true;
+            } else if ok {
                 let v = if key == "bpm" {
                     json!({ key: value.trim().parse::<i64>().unwrap_or(0) })
                 } else if command == "note.lyric" {
@@ -1674,8 +1793,10 @@ pub fn dialogs(app: &mut ScoreApp, ctx: &egui::Context) {
                         });
                     ui.label("=");
                     let r = ui.add(egui::TextEdit::singleline(&mut bpm).desired_width(60.0));
-                    r.request_focus();
                     enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if !enter {
+                        r.request_focus();
+                    }
                 });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
@@ -1864,5 +1985,28 @@ pub fn dialogs(app: &mut ScoreApp, ctx: &egui::Context) {
     }
     if close {
         app.dialog = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_syllables;
+
+    #[test]
+    fn typed_lyrics_split_into_syllables() {
+        let s = |t: &str| {
+            let (v, rest) = split_syllables(t);
+            (v.join("|"), rest)
+        };
+        assert_eq!(s("Hal-"), ("Hal-".into(), String::new()));
+        assert_eq!(s("lo "), ("lo".into(), String::new()));
+        assert_eq!(
+            s("Freu-de, schö-ner Göt"),
+            ("Freu-|de,|schö-|ner".into(), "Göt".into())
+        );
+        assert_eq!(s("la"), (String::new(), "la".into()));
+        // A lone hyphen or spaces make no syllable.
+        assert_eq!(s("- "), (String::new(), String::new()));
+        assert_eq!(s("  "), (String::new(), String::new()));
     }
 }

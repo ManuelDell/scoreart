@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Lyrics typed as in MuseScore**: after `Ctrl+L`, Space moves on to the next note, a hyphen
+  too (joining the syllables); rests and tied notes are skipped; a pasted line is spread over
+  the notes; a note's existing syllable is selected, so typing replaces it.
+- **Enter confirms** the chord symbol, staff text, tempo and text field dialogs (it did
+  nothing); the text field dialog's size and lines fields can be typed in.
+- **Saving keeps more**: dynamics, texts and lines of a second voice stay in it; lines whose
+  notes were deleted, trill lines over one note and pedal changes survive; transposing updates
+  courtesy accidentals; a regular end barline and the short name of an instrument change stay.
+
 ## 0.2.0 — 2026-11-27
 
 - **PDF export**: every page, with Bravura and Crimson Text embedded (krilla).

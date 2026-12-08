@@ -586,12 +586,16 @@ pub(crate) fn block_dialog(app: &mut ScoreApp, ctx: &egui::Context, mut d: Block
         } else {
             ui.add(egui::TextEdit::singleline(&mut d.value).desired_width(f32::INFINITY))
         };
-        r.request_focus();
         let enter = if multi {
             ui.input(|i| i.key_pressed(egui::Key::Enter) && i.modifiers.command)
         } else {
             r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
         };
+        // Taken back after the check: Enter gives the focus up, and only then confirms. Only
+        // while nothing else is focused: the size and lines fields below must be typeable.
+        if !enter && ui.memory(|m| m.focused().is_none()) {
+            r.request_focus();
+        }
         // Added blocks: a text field's own look.
         if !matches!(d.block, Some(BlockRef::Fixed(_))) {
             ui.add_space(6.0);
