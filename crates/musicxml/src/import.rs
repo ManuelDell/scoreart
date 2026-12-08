@@ -80,6 +80,11 @@ enum DirMark {
         key: String,
         spread: u8,
     },
+    /// A pedal released and pressed again at a note: one ends there, the next starts.
+    Change {
+        key: String,
+        dy: i16,
+    },
 }
 
 pub fn read(root: &Element) -> Result<Score, Error> {
@@ -1631,6 +1636,10 @@ fn read_part(
                                                 spread: wedge_spread(k),
                                             },
                                         )),
+                                        // Released and pressed again on this note.
+                                        Some("change") => {
+                                            dir_marks.push((sv, at, DirMark::Change { key, dy: line_dy(k) }))
+                                        }
                                         _ => {}
                                     }
                                 }
@@ -1998,6 +2007,9 @@ fn read_part(
                 continue;
             };
             let here = Anchor { measure: mi, tick };
+            // A stop closes the line open before this note; one with nothing open belongs to a
+            // line that starts and ends on this note (a trill line over one long note).
+            let mut unmatched: Vec<(Family, String)> = Vec::new();
             for (fam, num) in &r.stops {
                 if let Some((kind, start, dy)) = open_note.remove(&(s, v, *fam, num.clone())) {
                     score.spanners.push(Spanner {
@@ -2010,10 +2022,29 @@ fn read_part(
                         dy,
                         spread: 0,
                     });
+                } else {
+                    unmatched.push((*fam, num.clone()));
                 }
             }
             for (fam, num, kind, dy) in &r.starts {
                 open_note.insert((s, v, *fam, num.clone()), (*kind, here, *dy));
+            }
+            for (fam, num) in unmatched {
+                if let Some(&(kind, start, dy)) = open_note.get(&(s, v, fam, num.clone()))
+                    && start == here
+                {
+                    open_note.remove(&(s, v, fam, num));
+                    score.spanners.push(Spanner {
+                        kind,
+                        part: pi,
+                        staff: s,
+                        voice: v,
+                        start,
+                        end: here,
+                        dy,
+                        spread: 0,
+                    });
+                }
             }
         }
         // Lines from directions, anchored to the voice they name (else voice 1) of their staff.
@@ -2075,6 +2106,28 @@ fn read_part(
                             spread: spread.max(stop_spread),
                         });
                     }
+                }
+                DirMark::Change { key, dy } => {
+                    // The note it stands before: the old pedal ends there, the new one starts.
+                    let tick = onsets
+                        .iter()
+                        .copied()
+                        .min_by_key(|o| (o.abs_diff(at32), u32::MAX - *o))
+                        .unwrap_or(0);
+                    let here = Anchor { measure: mi, tick };
+                    if let Some((kind, v, start, old_dy, spread)) = open_dir.remove(&(s, key.clone())) {
+                        score.spanners.push(Spanner {
+                            kind,
+                            part: pi,
+                            staff: s,
+                            voice: v,
+                            start,
+                            end: here,
+                            dy: old_dy,
+                            spread,
+                        });
+                    }
+                    open_dir.insert((s, key), (SpannerKind::Pedal, vi, here, dy, 0));
                 }
             }
         }

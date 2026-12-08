@@ -283,7 +283,9 @@ fn line_stop_direction(
                 "",
             );
         }
-        SpannerKind::Pedal => direction(x, "below", "<pedal type=\"stop\" line=\"no\"/>", staff, ""),
+        SpannerKind::Pedal => {
+            direction_in(x, "below", "<pedal type=\"stop\" line=\"no\"/>", voice, staff, "")
+        }
         SpannerKind::CrescendoLine
         | SpannerKind::DiminuendoLine
         | SpannerKind::LetRing
@@ -812,8 +814,27 @@ pub fn write_laid_out(score: &Score, starts: &[(usize, bool)]) -> String {
                     let staff_no = (staves > 1).then_some(s + 1);
                     for (e, on) in voice.events.iter().zip(voice.onsets()) {
                         let key = (s, v, mi, on);
-                        let starts = lines.starts.get(&key).cloned().unwrap_or_default();
-                        let stops = lines.stops.get(&key).cloned().unwrap_or_default();
+                        let mut starts = lines.starts.get(&key).cloned().unwrap_or_default();
+                        let mut stops = lines.stops.get(&key).cloned().unwrap_or_default();
+                        // One pedal released and the next pressed on this note: a pedal change
+                        // (a start and a stop on one note cannot tell which pedal they belong to).
+                        let pedal = |l: &Vec<(&Spanner, usize)>| {
+                            l.iter().position(|(sp, _)| sp.kind == SpannerKind::Pedal)
+                        };
+                        if let (Some(a), Some(b)) = (pedal(&starts), pedal(&stops))
+                            && starts.get(a).map(|x| x.0) != stops.get(b).map(|x| x.0)
+                        {
+                            starts.remove(a);
+                            stops.remove(b);
+                            direction_in(
+                                &mut x,
+                                "below",
+                                "<pedal type=\"change\" line=\"no\"/>",
+                                Some(number),
+                                staff_no,
+                                "",
+                            );
+                        }
                         for (sp, n) in starts.iter().filter(|(sp, _)| !on_note(sp.kind)) {
                             line_start_direction(&mut x, sp, *n, Some(number), staff_no);
                         }

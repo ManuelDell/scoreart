@@ -2274,3 +2274,43 @@ fn edits_survive_saving() {
             .is_some_and(|c| !c.abbreviation.is_empty())
     );
 }
+
+/// A trill line over one note and a pedal pressed again right where the last one ends survive
+/// saving.
+#[test]
+fn single_note_trill_and_pedal_change_survive_saving() {
+    use scoreart_model::{Anchor, Spanner, SpannerKind};
+    let mut s = Session::default();
+    let line = |kind, m0: usize, m1: usize| Spanner {
+        kind,
+        part: 0,
+        staff: 1,
+        voice: 0,
+        start: Anchor { measure: m0, tick: 0 },
+        end: Anchor { measure: m1, tick: 0 },
+        dy: 0,
+        spread: 0,
+    };
+    s.score.spanners.push(Spanner {
+        staff: 0,
+        ..line(SpannerKind::TrillLine, 2, 2)
+    });
+    s.score.spanners.push(line(SpannerKind::Pedal, 0, 1));
+    s.score.spanners.push(line(SpannerKind::Pedal, 1, 2));
+    s.score.normalize();
+    let back = scoreart_musicxml::from_str(&scoreart_musicxml::to_string(&s.score)).unwrap();
+    let mut a: Vec<_> = s
+        .score
+        .spanners
+        .iter()
+        .map(|x| (x.kind.id(), x.staff, x.start, x.end))
+        .collect();
+    let mut b: Vec<_> = back
+        .spanners
+        .iter()
+        .map(|x| (x.kind.id(), x.staff, x.start, x.end))
+        .collect();
+    a.sort_by_key(|x| format!("{x:?}"));
+    b.sort_by_key(|x| format!("{x:?}"));
+    assert_eq!(a, b);
+}
