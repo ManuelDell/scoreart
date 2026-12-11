@@ -651,6 +651,12 @@ pub fn start() {
                     let mut host = host;
                     host.rate = host.audio.rate();
                     let ui = ScoreApp::new(&cc.egui_ctx, session, Box::new(host));
+                    // ScoreArt Reader: …/?reader (also inside a host page, as a viewer).
+                    let ui = if query_param("reader").is_some() {
+                        ui.into_reader()
+                    } else {
+                        ui
+                    };
                     if let Some(b) = &app_bridge {
                         b.post(
                             &[

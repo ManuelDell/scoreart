@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **ScoreArt Reader**: ScoreArt only for reading — opens MuseScore, MusicXML, MIDI and PDF
+  files, shows, plays and saves them as PDF, never changes them (the program refuses every
+  editing command). Its own downloads (`scoreart-reader-…`), in the browser at `…/reader/` (or
+  `?reader`), on the desktop also `scoreart --reader`.
+- **MIDI files**: a trumpet (and other transposing instruments) is written in its own key, as
+  the player reads it; exported MIDI files carry the key signature.
+- Switching between page and continuous view no longer marks the score as changed.
 - **Transposing instruments**: trumpet and clarinet in B♭, alto and tenor saxophone, horn in
   F and bass guitar are new; they (and recorder and glockenspiel) are written in their own key
   and sound at concert pitch. Changing an instrument rewrites notes and chord symbols so they

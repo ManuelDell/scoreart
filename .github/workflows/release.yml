@@ -47,6 +47,13 @@ jobs:
           cp target/release/scoreart target/release/scoreart-cli "$dir/"
           cp docs/START-HERE.txt README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE NOTICE ATTRIBUTION.md "$dir/"
           tar czf "$dir.tar.gz" "$dir"
+          # ScoreArt Reader: the same program, only for reading.
+          cargo build --release -p scoreart --features reader
+          rdir="scoreart-reader-${GITHUB_REF_NAME}-${{ matrix.name }}"
+          mkdir "$rdir"
+          cp target/release/scoreart "$rdir/scoreart-reader"
+          cp docs/READER.txt LICENSE-MIT LICENSE-APACHE NOTICE ATTRIBUTION.md "$rdir/"
+          tar czf "$rdir.tar.gz" "$rdir"
       - name: Build and package (macOS app, Apple Silicon and Intel)
         if: runner.os == 'macOS'
         shell: bash
@@ -81,6 +88,22 @@ jobs:
           codesign --force --deep --sign - "$app"
           cp docs/START-HERE.txt README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE NOTICE ATTRIBUTION.md "$dir/"
           ditto -c -k --keepParent "$dir" "$dir.zip"
+          # ScoreArt Reader: the same program, only for reading.
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --target "$t" -p scoreart --features reader
+          done
+          rdir="scoreart-reader-${GITHUB_REF_NAME}-${{ matrix.name }}"
+          rapp="$rdir/ScoreArt Reader.app"
+          mkdir -p "$rapp/Contents/MacOS" "$rapp/Contents/Resources"
+          lipo -create -output "$rapp/Contents/MacOS/ScoreArtReader" \
+            target/aarch64-apple-darwin/release/scoreart target/x86_64-apple-darwin/release/scoreart
+          sed -e 's|<string>ScoreArt</string>|<string>ScoreArt Reader</string>|g' \
+              -e 's|io.github.manueldell.scoreart|io.github.manueldell.scoreart.reader|' \
+              -e 's|<key>CFBundleExecutable</key><string>ScoreArt Reader</string>|<key>CFBundleExecutable</key><string>ScoreArtReader</string>|' \
+            "$app/Contents/Info.plist" > "$rapp/Contents/Info.plist"
+          codesign --force --deep --sign - "$rapp"
+          cp docs/READER.txt LICENSE-MIT LICENSE-APACHE NOTICE ATTRIBUTION.md "$rdir/"
+          ditto -c -k --keepParent "$rdir" "$rdir.zip"
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -90,6 +113,13 @@ jobs:
           Copy-Item target/release/scoreart.exe, target/release/scoreart-cli.exe $dir
           Copy-Item docs/START-HERE.txt, README.md, CHANGELOG.md, LICENSE-MIT, LICENSE-APACHE, NOTICE, ATTRIBUTION.md $dir
           Compress-Archive -Path $dir -DestinationPath "$dir.zip"
+          # ScoreArt Reader: the same program, only for reading.
+          cargo build --release -p scoreart --features reader
+          $rdir = "scoreart-reader-$env:GITHUB_REF_NAME-windows"
+          New-Item -ItemType Directory $rdir | Out-Null
+          Copy-Item target/release/scoreart.exe "$rdir/scoreart-reader.exe"
+          Copy-Item docs/READER.txt, LICENSE-MIT, LICENSE-APACHE, NOTICE, ATTRIBUTION.md $rdir
+          Compress-Archive -Path $rdir -DestinationPath "$rdir.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
@@ -123,6 +153,9 @@ jobs:
         run: |
           cd dist/web
           touch .nojekyll
+          # …/reader/ opens ScoreArt Reader.
+          mkdir -p reader
+          printf '<!doctype html><meta charset="utf-8"><title>ScoreArt Reader</title><meta http-equiv="refresh" content="0; url=../?reader"><a href="../?reader">ScoreArt Reader</a>\n' > reader/index.html
           git init -q -b gh-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

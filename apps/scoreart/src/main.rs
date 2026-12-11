@@ -487,23 +487,28 @@ fn main() -> eframe::Result<()> {
     let mut host = NativeHost::default();
     // Opening the device tells us its sample rate (44.1 kHz if there is none).
     host.audio_rate = host.audio.rate();
-    if let Some(arg) = std::env::args().nth(1) {
+    // ScoreArt Reader: built with the "reader" feature, or started with --reader.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let reader = cfg!(feature = "reader") || args.iter().any(|a| a == "--reader");
+    if let Some(arg) = args.iter().find(|a| !a.starts_with("--")) {
         host.load(PathBuf::from(arg));
     }
+    let app_name = if reader { "ScoreArt Reader" } else { "ScoreArt" };
     host.load_remembered_sounds();
     let dropped_sounds = host.dropped_sounds.clone();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1360.0, 880.0])
-            .with_title("ScoreArt")
+            .with_title(app_name)
             .with_drag_and_drop(true),
         ..Default::default()
     };
     eframe::run_native(
-        "ScoreArt",
+        app_name,
         options,
         Box::new(move |cc| {
             let ui = ScoreApp::new(&cc.egui_ctx, Session::default(), Box::new(host));
+            let ui = if reader { ui.into_reader() } else { ui };
             Ok(Box::new(App {
                 ui,
                 title: String::new(),

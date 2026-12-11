@@ -45,9 +45,46 @@ pub struct CommandInfo {
     pub disabled_reason: Option<String>,
 }
 
+/// Why a command does not run in ScoreArt Reader.
+pub const READ_ONLY: &str = "ScoreArt Reader only shows scores; open the file in ScoreArt to change it";
+
+/// The commands ScoreArt Reader runs: they select, copy or change the view, never the score.
+const READING: &[&str] = &[
+    "edit.escape",
+    "select.event",
+    "select.extend-next",
+    "select.extend-prev",
+    "select.measure",
+    "select.all",
+    "select.next",
+    "select.prev",
+    "select.next-measure",
+    "select.prev-measure",
+    "select.staff-down",
+    "select.staff-up",
+    "cursor.set",
+    "edit.copy",
+    "sound.list",
+    "view.mode",
+    "block.list",
+];
+
+/// Whether `id` only looks at the score (allowed in ScoreArt Reader).
+pub fn reads_only(id: &str) -> bool {
+    READING.contains(&id)
+}
+
+/// Whether `spec` can run now: its own condition, and in ScoreArt Reader only reading.
+pub fn can_run(spec: &CommandSpec, s: &Session) -> std::result::Result<(), String> {
+    if s.read_only && !reads_only(spec.id) {
+        return Err(READ_ONLY.into());
+    }
+    (spec.enabled)(s)
+}
+
 impl CommandSpec {
     pub fn info(&self, s: &Session) -> CommandInfo {
-        let e = (self.enabled)(s);
+        let e = can_run(self, s);
         CommandInfo {
             id: self.id,
             label: self.label,

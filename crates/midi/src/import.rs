@@ -365,6 +365,15 @@ pub fn from_smf(bytes: &[u8]) -> Result<Score, String> {
             write_staff(&mut score, pi, staff, &notes, &beats, key_sig);
         }
     }
+    // MIDI holds what sounds: a transposing instrument (a trumpet taken as in B♭) is written
+    // a step higher, in its own key.
+    for p in &mut score.parts {
+        let t = p.transpose;
+        if !t.is_none() {
+            p.transpose = scoreart_model::Transposition::NONE;
+            p.retranspose(t);
+        }
+    }
     score.normalize();
     Ok(score)
 }
@@ -872,5 +881,34 @@ mod tests {
                 .all(|e| e.duration.value == NoteValue::Quarter && e.duration.tuplet.is_some())
         );
         assert_eq!(m2[3].duration.value, NoteValue::Half);
+    }
+
+    #[test]
+    fn a_trumpet_is_written_a_step_higher() {
+        let bytes = smf(vec![
+            vec![(0, TrackEventKind::Meta(MetaMessage::KeySignature(-1, false)))],
+            vec![
+                (
+                    0,
+                    TrackEventKind::Midi {
+                        channel: 0.into(),
+                        message: MidiMessage::ProgramChange { program: 56.into() },
+                    },
+                ),
+                (0, on(0, 70)),
+                (480, off(0, 70)),
+            ],
+        ]);
+        let s = from_smf(&bytes).unwrap();
+        assert_eq!(s.parts[0].transpose, scoreart_model::Transposition::new(-2, -1));
+        let p = s.voice(0, 0, 0, 0).unwrap().events[0].notes()[0].pitch;
+        assert_eq!(
+            (p.step, p.alter, p.octave),
+            (scoreart_model::Step::C, 0, 5),
+            "sounding B♭4 is written C5"
+        );
+        assert_eq!(s.part_key_at(0, 0).fifths, 1);
+        // And it sounds as in the file.
+        assert_eq!(crate::sequence(&s).notes[0].key, 70);
     }
 }

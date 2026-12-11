@@ -1426,6 +1426,24 @@ pub const DE: &[(&str, &str)] = &[
         "Fetching the default sound MuseScore General (MIT licence) … remove it in the mixer if you do not want it.",
         "Hole den Standardklang MuseScore General (MIT-Lizenz) … wer ihn nicht möchte, entfernt ihn im Mischpult.",
     ),
+    ("Save as PDF", "Als PDF speichern"),
+    (
+        "Show the PDF next to the score",
+        "Das PDF neben der Partitur zeigen",
+    ),
+    ("Read only", "Nur lesen"),
+    (
+        "Open a score (MusicXML, MuseScore, MIDI, PDF …) or drop it on the window.",
+        "Öffne eine Partitur (MusicXML, MuseScore, MIDI, PDF …) oder zieh sie ins Fenster.",
+    ),
+    (
+        "Fetching the default sound MuseScore General (MIT licence) …",
+        "Hole den Standardklang MuseScore General (MIT-Lizenz) …",
+    ),
+    (
+        "ScoreArt Reader only shows scores; open the file in ScoreArt to change it",
+        "ScoreArt Reader zeigt Partituren nur an; zum Ändern die Datei in ScoreArt öffnen",
+    ),
     ("Trumpet in B♭", "Trompete in B"),
     ("Clarinet in B♭", "Klarinette in B"),
     ("Alto Saxophone", "Altsaxofon"),

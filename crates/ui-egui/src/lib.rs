@@ -23,6 +23,7 @@ mod mixer;
 mod page;
 mod panels;
 mod playback;
+mod reader;
 mod reference;
 pub mod ribbon;
 pub mod side;
@@ -269,6 +270,8 @@ pub struct ScoreApp {
     pub(crate) reference: reference::RefView,
     /// Overlapping texts, marks and notes shown in red (never printed).
     pub show_collisions: bool,
+    /// ScoreArt Reader: shows, plays and exports scores, never changes them.
+    pub reader: bool,
 }
 
 /// The setting that remembers whether overlaps are shown.
@@ -354,7 +357,21 @@ impl ScoreApp {
             ribbon: Default::default(),
             reference: Default::default(),
             show_collisions,
+            reader: false,
         }
+    }
+
+    /// Turns this app into ScoreArt Reader: one bar to open, play and zoom; the score cannot
+    /// be changed (the session refuses every editing command).
+    pub fn into_reader(mut self) -> ScoreApp {
+        self.reader = true;
+        self.session.read_only = true;
+        self.show_collisions = false;
+        self.side = None;
+        self.sound_on_input = false;
+        self.session.status =
+            t("Open a score (MusicXML, MuseScore, MIDI, PDF …) or drop it on the window.").into();
+        self
     }
 
     /// Runs a command and reports failures in the status bar.
@@ -375,6 +392,9 @@ impl ScoreApp {
 
     /// Title for the window: file name, dirty marker, app name.
     pub fn title(&self) -> String {
+        if self.reader {
+            return format!("{} — ScoreArt Reader", self.session.file_name);
+        }
         format!(
             "{}{} — ScoreArt",
             if self.session.dirty { "• " } else { "" },
@@ -383,6 +403,10 @@ impl ScoreApp {
     }
 
     pub fn open_bytes(&mut self, name: &str, bytes: &[u8]) {
+        if bytes.starts_with(b"%PDF") && self.reader {
+            reader::open_pdf(self, name, bytes);
+            return;
+        }
         if bytes.starts_with(b"%PDF") {
             reference::opened(self, name, bytes);
             return;
@@ -392,6 +416,11 @@ impl ScoreApp {
             Ok(()) => {
                 self.fields = panels::Fields::default();
                 self.scroll_to_cursor = true;
+                if self.reader {
+                    // Not "Save writes MusicXML": the reader saves nothing.
+                    let short = name.rsplit(['/', '\\']).next().unwrap_or(name);
+                    self.session.status = tf("Opened {}", &[&short]);
+                }
             }
             Err(e) => self.session.status = e.to_string(),
         }
@@ -458,6 +487,7 @@ impl ScoreApp {
         midi::poll(self);
         self.follow_playback(&ctx);
         match self.surface {
+            _ if self.reader => reader::bar(self, ui),
             ribbon::Surface::Side => {
                 panels::menu_bar(self, ui);
                 panels::toolbar(self, ui);
@@ -469,10 +499,10 @@ impl ScoreApp {
             ribbon::Surface::Focus => ribbon::title_bar(self, ui),
         }
         panels::status_bar(self, ui);
-        if self.show_mixer {
+        if self.show_mixer && !self.reader {
             mixer::panel(self, ui);
         }
-        if self.surface.has_side() {
+        if self.surface.has_side() && !self.reader {
             side::strip(self, ui);
             side::panel(self, ui);
         }
@@ -492,7 +522,7 @@ impl ScoreApp {
         texts::header_footer_dialog(self, &ctx);
         midi::window(self, &ctx);
         reference::dialog(self, &ctx);
-        if self.surface == ribbon::Surface::Focus {
+        if self.surface == ribbon::Surface::Focus && !self.reader {
             ribbon::focus_bar(self, &ctx);
         }
         // Ctrl + mouse wheel zooms.
@@ -519,6 +549,23 @@ impl ScoreApp {
             return;
         }
         let events = ctx.input(|i| i.events.clone());
+        if self.reader {
+            // Copying arrives as an event (and on some platforms also as Ctrl+C): once.
+            let copy_ev = events.iter().any(|e| matches!(e, egui::Event::Copy));
+            for ev in events {
+                match ev {
+                    egui::Event::Copy => self.copy(ctx, false),
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers: m,
+                        ..
+                    } if !(key == Key::C && copy_ev) => reader::key(self, ctx, key, m),
+                    _ => {}
+                }
+            }
+            return;
+        }
         // Copy, cut and paste arrive as clipboard events (and on some platforms also as keys):
         // each once.
         let clip_event = |want: fn(&egui::Event) -> bool| events.iter().any(want);
@@ -560,7 +607,7 @@ impl ScoreApp {
     /// Copies (or cuts) the selection into ScoreArt's clipboard. A line of text goes to the
     /// system clipboard too, so that pasting is offered again (some platforms only report a
     /// paste when it holds text).
-    fn copy(&mut self, ctx: &egui::Context, cut: bool) {
+    pub(crate) fn copy(&mut self, ctx: &egui::Context, cut: bool) {
         let id = if cut { "edit.cut" } else { "edit.copy" };
         self.run(id, json!({}));
         if self.session.clipboard.is_some() {

@@ -594,6 +594,7 @@ pub fn show(app: &mut ScoreApp, ui: &mut egui::Ui) {
                 // Dragging a note: pick it up where the press began.
                 if resp.drag_started()
                     && !input.active
+                    && !app.reader
                     && let Some(pos) = ui.input(|i| i.pointer.press_origin())
                     && prect.contains(pos)
                 {
@@ -933,8 +934,8 @@ pub fn show(app: &mut ScoreApp, ui: &mut egui::Ui) {
                         }
                     }
                 }
-                // Breaks and spacers: editor-only signs, never printed.
-                for m in layout.marks.iter().filter(|m| m.page == pi) {
+                // Breaks and spacers: editor-only signs, never printed (nor shown when reading).
+                for m in layout.marks.iter().filter(|m| m.page == pi && !app.reader) {
                     paint_layout_mark(&painter, m, &map, zoom, tk.accent);
                 }
                 // Note-input cursor.
@@ -1015,6 +1016,7 @@ pub fn show(app: &mut ScoreApp, ui: &mut egui::Ui) {
     // Double-clicking a text block edits it.
     if let Some((page, x, y)) = double
         && !app.session.input.active
+        && !app.reader
         && let Some(Target::Block { block }) = layout.hit(page, x, y)
     {
         crate::texts::edit_block(app, block);
@@ -1022,6 +1024,7 @@ pub fn show(app: &mut ScoreApp, ui: &mut egui::Ui) {
     // Double-clicking a staff text edits it.
     if let Some((page, x, y)) = double
         && !app.session.input.active
+        && !app.reader
         && let Some(Target::Text { ev }) = layout.hit(page, x, y)
     {
         let value = app

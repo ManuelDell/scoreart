@@ -1,0 +1,65 @@
+ScoreArt Reader — open, read and listen to sheet music
+=======================================================
+
+  Deutsch: siehe unten.
+
+ScoreArt Reader is ScoreArt without the editing: it opens MuseScore (.mscz, .mscx),
+MusicXML (.musicxml, .mxl, .xml), MIDI (.mid) and PDF files, shows their pages, plays them
+and saves them as PDF. It never changes a file — nothing can be typed, deleted or moved.
+
+HOW TO START
+------------
+Windows   Unzip, double-click scoreart-reader.exe. If Windows says "Windows protected your
+          PC": "More info", then "Run anyway" (ScoreArt has no paid certificate).
+macOS     Unzip, drag "ScoreArt Reader.app" into Applications and open it. If macOS cannot
+          check the app: System Settings → Privacy & Security → "Open Anyway" (once).
+Linux     tar xzf scoreart-reader-*-linux.tar.gz, then ./scoreart-reader-*-linux/scoreart-reader
+          (optionally with a file: scoreart-reader song.mscz)
+Browser   https://manueldell.github.io/scoreart/reader/
+
+USING IT
+--------
+  - Open (or Ctrl+O), or drop a file on the window.
+  - Space plays from the selected note, Space again stops. Click a note to start there.
+  - Ctrl + mouse wheel or the magnifiers zoom; the three page buttons switch between pages,
+    one long line and systems one below the other.
+  - A PDF: ScoreArt reads its music (PDFs written by notation programs) and shows the PDF next
+    to it. Scanned pages are shown, but cannot be played.
+  - The arrow button saves the score as PDF.
+  - The desktop version fetches the sound MuseScore General (MIT licence) once in the
+    background; until then, and in the browser, built-in sounds play.
+
+To write and change scores, use ScoreArt (the download without "reader" in its name).
+
+
+SCOREART READER — NOTEN ÖFFNEN, LESEN UND ANHÖREN
+=================================================
+
+ScoreArt Reader ist ScoreArt ohne Bearbeiten: Er öffnet MuseScore- (.mscz, .mscx),
+MusicXML- (.musicxml, .mxl, .xml), MIDI- (.mid) und PDF-Dateien, zeigt ihre Seiten, spielt sie
+ab und speichert sie als PDF. Er verändert nie eine Datei — nichts lässt sich tippen, löschen
+oder verschieben.
+
+SO STARTEST DU IHN
+------------------
+Windows   Entpacken, Doppelklick auf scoreart-reader.exe. Meldet Windows „Der Computer wurde
+          durch Windows geschützt“: „Weitere Informationen“, dann „Trotzdem ausführen“.
+macOS     Entpacken, „ScoreArt Reader.app“ in „Programme“ ziehen und öffnen. Kann macOS die
+          App nicht prüfen: Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.
+Linux     tar xzf scoreart-reader-*-linux.tar.gz, dann ./scoreart-reader-*-linux/scoreart-reader
+          (auch mit Datei: scoreart-reader lied.mscz)
+Browser   https://manueldell.github.io/scoreart/reader/
+
+BEDIENUNG
+---------
+  - Öffnen (oder Strg+O), oder eine Datei ins Fenster ziehen.
+  - Leertaste spielt ab der gewählten Note, noch einmal stoppt. Klick auf eine Note: dort starten.
+  - Strg + Mausrad oder die Lupen zoomen; die drei Seiten-Knöpfe wechseln zwischen Seiten,
+    einer langen Zeile und Systemen untereinander.
+  - Ein PDF: ScoreArt liest seine Noten (PDFs aus Notenprogrammen) und zeigt das PDF daneben.
+    Eingescannte Seiten werden gezeigt, lassen sich aber nicht abspielen.
+  - Der Pfeil-Knopf speichert die Partitur als PDF.
+  - Die Desktop-Version holt einmal im Hintergrund den Klang MuseScore General (MIT-Lizenz);
+    bis dahin, und im Browser, spielen eingebaute Klänge.
+
+Zum Schreiben und Ändern gibt es ScoreArt (der Download ohne „reader“ im Namen).

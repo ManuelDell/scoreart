@@ -415,12 +415,12 @@ fn dyns(ids: &[&str]) -> Vec<Sym> {
 /// Whether a command can run now, and why not.
 fn can(app: &ScoreApp, id: &str) -> Result<(), String> {
     match scoreart_engine::cmd::find(id) {
-        Some(c) => (c.enabled)(&app.session),
+        Some(c) => scoreart_engine::cmd::can_run(c, &app.session),
         None => Ok(()),
     }
 }
 
-fn frame_for(ui: &Ui, resp: &Response, on: bool) -> (Color32, Color32) {
+pub(crate) fn frame_for(ui: &Ui, resp: &Response, on: bool) -> (Color32, Color32) {
     let tk = Tokens::get(ui.ctx());
     let fg = if !resp.enabled() {
         ui.visuals().weak_text_color()
@@ -484,7 +484,7 @@ fn big(ui: &mut Ui, ico: Ico, label: &str, on: bool, enabled: bool, tip: &str) -
     resp
 }
 
-fn disabled(resp: Response) -> Response {
+pub(crate) fn disabled(resp: Response) -> Response {
     // Disabled widgets keep their tooltip but take no clicks.
     let mut r = resp;
     r.flags.remove(egui::response::Flags::ENABLED);

@@ -48,6 +48,12 @@ every other notation program understands.
    opens, so you can look around and press **Space** to listen.
 3. **Make your own score**: *File → New*, choose your instruments, and start writing.
 
+**Only want to read?** **ScoreArt Reader** opens MuseScore, MusicXML, MIDI and PDF files, shows
+and plays them — and never changes them. In the browser:
+**https://manueldell.github.io/scoreart/reader/**, or the `scoreart-reader-…` downloads of the
+[latest release](https://github.com/ManuelDell/scoreart/releases/latest)
+([how to start](docs/READER.txt)).
+
 The [**user guide**](docs/guide/README.md) walks you through everything, with pictures —
 also in German: [**Handbuch auf Deutsch**](docs/guide/de/README.md).
 

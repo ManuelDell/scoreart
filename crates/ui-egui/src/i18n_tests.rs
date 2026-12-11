@@ -19,6 +19,7 @@ const SOURCES: &[&str] = &[
     include_str!("ribbon.rs"),
     include_str!("texts.rs"),
     include_str!("reference.rs"),
+    include_str!("reader.rs"),
 ];
 
 /// Messages the engine and model put in the status line (exact texts and templates).

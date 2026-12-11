@@ -69,7 +69,7 @@ pub fn menu_bar(app: &mut ScoreApp, ui: &mut egui::Ui) {
                         (t("Note input    N"), "input.toggle"),
                     ] {
                         let enabled = scoreart_engine::cmd::find(id)
-                            .map(|c| (c.enabled)(&app.session).is_ok())
+                            .map(|c| scoreart_engine::cmd::can_run(c, &app.session).is_ok())
                             .unwrap_or(false);
                         if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
                             app.run(id, json!({}));
@@ -646,7 +646,9 @@ pub fn status_bar(app: &mut ScoreApp, ui: &mut egui::Ui) {
             let mut hide_overlaps = false;
             ui.horizontal_centered(|ui| {
                 let s = &app.session;
-                let mode = if s.input.active {
+                let mode = if app.reader {
+                    RichText::new(t("Read only")).color(tk.text_dim)
+                } else if s.input.active {
                     let dots = ".".repeat(usize::from(s.input.dots));
                     RichText::new(tf(
                         "● Note input · {}{} · Voice {}",
@@ -673,7 +675,7 @@ pub fn status_bar(app: &mut ScoreApp, ui: &mut egui::Ui) {
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(
-                        RichText::new(format!("{}{}", s.file_name, if s.dirty { " •" } else { "" }))
+                        RichText::new(format!("{}{}", s.file_name, if s.dirty && !app.reader { " •" } else { "" }))
                             .color(tk.text_dim),
                     );
                     ui.separator();

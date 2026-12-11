@@ -9,6 +9,10 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+# ScoreArt Reader: opens, shows, plays and exports scores; never changes them.
+reader = []
+
 [dependencies]
 scoreart-engine = { workspace = true }
 scoreart-ui-egui = { workspace = true }

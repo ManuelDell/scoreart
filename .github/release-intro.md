@@ -14,6 +14,13 @@
 | **Linux** (x86-64) | `scoreart-…-linux.tar.gz` | `tar xzf scoreart-*-linux.tar.gz` then `./scoreart-*-linux/scoreart` |
 | Web server | `scoreart-…-web.zip` | For hosting the browser version yourself (does not run from a double-click). |
 
+### 📖 ScoreArt Reader — only reading
+
+Opens MuseScore, MusicXML, MIDI and PDF files, shows and plays them, saves them as PDF — and
+never changes them. In the browser: **https://manueldell.github.io/scoreart/reader/** · or
+download `scoreart-reader-…-windows.zip`, `…-macos.zip` (*ScoreArt Reader.app*) or
+`…-linux.tar.gz` (`scoreart-reader`); each contains **READER.txt** with the steps.
+
 The warnings appear because ScoreArt is not signed with a paid certificate — the code is all
 here in the repository. Every download contains **START-HERE.txt** with these steps in English
 and German, and the full [user guide](https://github.com/ManuelDell/scoreart/tree/main/docs/guide)

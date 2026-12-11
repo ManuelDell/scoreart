@@ -2446,3 +2446,30 @@ fn copy_cut_and_paste() {
     s.execute("edit.undo", &json!({})).unwrap();
     assert_eq!(s.score, b2);
 }
+
+#[test]
+fn reader_runs_only_commands_that_read() {
+    let mut s = Session {
+        read_only: true,
+        ..Session::default()
+    };
+    let before = s.score.clone();
+    s.execute(
+        "select.event",
+        &json!({ "part": 0, "staff": 0, "voice": 0, "measure": 0, "index": 0 }),
+    )
+    .unwrap();
+    s.execute("view.mode", &json!({ "mode": "horizontal" })).unwrap();
+    for spec in cmd::registry() {
+        let r = s.execute(
+            spec.id,
+            &json!({ "step": "c", "text": "x", "value": 4, "mode": "page" }),
+        );
+        if !cmd::reads_only(spec.id) {
+            assert!(matches!(r, Err(Error::Disabled(_))), "{} ran", spec.id);
+            assert!(!spec.info(&s).enabled, "{} shown as enabled", spec.id);
+        }
+    }
+    assert!(s.score == before, "the score changed");
+    assert!(!s.dirty);
+}

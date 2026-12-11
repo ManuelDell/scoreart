@@ -146,6 +146,9 @@ pub struct Session {
     pub reference: Option<Arc<Reference>>,
     /// What was copied (kept when another score is opened, to paste into it).
     pub clipboard: Option<cmd::Clip>,
+    /// ScoreArt Reader: only commands that look at the score run (selecting, copying, the
+    /// view); everything that would change it is refused.
+    pub read_only: bool,
     undo: Vec<Score>,
     redo: Vec<Score>,
     layout: Option<(u64, scoreart_model::DocInfo, std::sync::Arc<Layout>)>,
@@ -180,6 +183,7 @@ impl Session {
             modified: None,
             reference: None,
             clipboard: None,
+            read_only: false,
             undo: Vec::new(),
             redo: Vec::new(),
             layout: None,
@@ -190,6 +194,9 @@ impl Session {
     /// leaves score and selection exactly as they were.
     pub fn execute(&mut self, id: &str, params: &Value) -> Result<Value> {
         let spec = cmd::find(id).ok_or_else(|| Error::Unknown(id.to_string()))?;
+        if self.read_only && !cmd::reads_only(id) {
+            return Err(Error::Disabled(cmd::READ_ONLY.into()));
+        }
         if let Err(why) = (spec.enabled)(self) {
             return Err(Error::Disabled(why));
         }
@@ -399,6 +406,7 @@ impl Session {
             clock: self.clock,
             date_style: self.date_style,
             clipboard: self.clipboard.take(),
+            read_only: self.read_only,
             ..Session::new(score)
         };
         let lower = self.file_name.to_ascii_lowercase();
@@ -439,6 +447,7 @@ impl Session {
             clock: self.clock,
             date_style: self.date_style,
             clipboard: self.clipboard.take(),
+            read_only: self.read_only,
             ..Session::new(rec.score)
         };
         self.dirty = true;

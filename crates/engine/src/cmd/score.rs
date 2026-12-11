@@ -1150,7 +1150,8 @@ pub fn commands() -> Vec<CommandSpec> {
                     "vertical" => View::Vertical,
                     m => return Err(Error::Param(format!("unknown view {m}"))),
                 };
-                s.touch();
+                // Laid out anew; the view is not saved, so the score stays unchanged.
+                s.revision = s.revision.wrapping_add(1);
                 Ok(Value::Null)
             },
             undoable: false,

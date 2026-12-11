@@ -803,6 +803,11 @@ pub fn to_smf(score: &Score) -> Vec<u8> {
         0,
         TrackEventKind::Meta(MetaMessage::TimeSignature(ts.beats, denom_pow, 24, 8)),
     ));
+    // The (sounding) key, so other programs and reading the file back spell the notes in it.
+    abs.push((
+        0,
+        TrackEventKind::Meta(MetaMessage::KeySignature(score.key_at(0).fifths, false)),
+    ));
     tracks.push(to_track(abs, scale(seq.end)));
 
     for (pi, part) in score.parts.iter().enumerate() {

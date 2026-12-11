@@ -82,7 +82,10 @@ pub fn pump(app: &mut ScoreApp, ctx: &egui::Context) {
         if let Some((lib, inst)) = app.downloads.pending.pop_front() {
             app.host.download_sounds(lib, inst);
             let n = app.downloads.total - app.downloads.pending.len();
-            app.session.status = if app.downloads.default_sound {
+            app.session.status = if app.downloads.default_sound && app.reader {
+                app.downloads.default_sound = false;
+                t("Fetching the default sound MuseScore General (MIT licence) …").to_string()
+            } else if app.downloads.default_sound {
                 app.downloads.default_sound = false;
                 t("Fetching the default sound MuseScore General (MIT licence) … remove it in the mixer if you do not want it.")
                     .to_string()
