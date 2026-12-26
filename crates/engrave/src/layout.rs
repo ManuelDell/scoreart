@@ -219,6 +219,14 @@ fn plan_measures(score: &Score, acc: &HashMap<NoteKey, Accidental>, style: &Styl
                             if let Some(Some((pon, phalf, hyphen))) = prev_syl.get(verse).copied() {
                                 let gap = if hyphen { 1.2 } else { 0.7 };
                                 lyric_need.push((pon, on, phalf + half + gap));
+                            } else if on > 0 {
+                                // The measure's first syllable after a rest: it and its verse
+                                // number need room after the barline (at a system's start, in
+                                // front of the instrument names).
+                                let num = verse_number(l).0.map_or(0.0, |n| {
+                                    styled_width(&fonts, TextKind::Lyrics, n, LYRIC_SIZE) + 0.5
+                                });
+                                lyric_need.push((0, on, half + num - 1.5));
                             }
                             if let Some(slot) = prev_syl.get_mut(verse) {
                                 *slot = Some((on, half, l.ends_with('-')));

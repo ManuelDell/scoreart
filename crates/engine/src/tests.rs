@@ -2473,3 +2473,40 @@ fn reader_runs_only_commands_that_read() {
     assert!(s.score == before, "the score changed");
     assert!(!s.dirty);
 }
+
+#[test]
+fn pdf_conversion_reads_transposing_instruments() {
+    let mut s = Session::default();
+    s.execute(
+        "file.new",
+        &json!({ "instruments": ["trumpet", "alto-sax", "piano"], "measures": 2, "key": -1 }),
+    )
+    .unwrap();
+    // A name the reader does not know: the key tells (E♭ instrument, three sharps more).
+    s.score.parts[1].name = "Saxophon".into();
+    for (part, step) in [(0, "g"), (1, "d"), (2, "f")] {
+        s.execute(
+            "cursor.set",
+            &json!({ "part": part, "staff": 0, "measure": 0, "tick": 0 }),
+        )
+        .unwrap();
+        s.execute("input.toggle", &json!({})).unwrap();
+        s.execute("note.enter", &json!({ "step": step })).unwrap();
+        s.execute("input.toggle", &json!({})).unwrap();
+    }
+    assert_eq!(s.score.key_at(0).fifths, -1);
+    let back = pdf_round_trip(&s);
+    assert_eq!(back.score.parts[0].name, "Trumpet in B♭");
+    assert_eq!(
+        back.score.parts[0].transpose,
+        scoreart_model::Transposition::new(-2, -1)
+    );
+    assert_eq!(
+        back.score.parts[1].transpose.chromatic.rem_euclid(12),
+        3,
+        "a major sixth down"
+    );
+    assert!(back.score.parts[2].transpose.is_none());
+    assert_eq!(back.score.key_at(0).fifths, -1, "the score sounds in F major");
+    assert_eq!(back.score.part_key_at(0, 0).fifths, 1);
+}

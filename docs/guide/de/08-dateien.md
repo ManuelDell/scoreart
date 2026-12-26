@@ -34,6 +34,7 @@ Wenn du ein PDF öffnest, fragt ScoreArt, was damit geschehen soll:
 - **In eine Partitur umwandeln** — ScoreArt liest die Noten im PDF und macht daraus eine
   Partitur, die du bearbeiten kannst: Instrumente, Schlüssel, Tonarten, Taktarten, Noten und
   Pausen, Akkorde, Stimmen, Haltebögen, Bindebögen, Liedtext, Dynamik, Titel und Komponist.
+  Transponierende Instrumente („Trompete in B“) behalten ihre eigene Tonart und klingen richtig.
   Das PDF bleibt rechts offen, damit du vergleichen kannst. Takte, bei denen ScoreArt unsicher
   war, stehen oben in der Leiste.
 

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use scoreart_model::{
     Anchor, Articulation, Barline, Clef, Duration, Dynamic, Event, EventKind, Grace, KeySig, MeasureInfo,
     Note, NoteValue, Part, PartMeasure, PartSound, Pitch, Score, Spanner, SpannerKind, StaffMeasure, TPQ,
-    Tempo, TimeSig, Tuplet, Voice, clip, limits,
+    Tempo, TimeSig, Transposition, Tuplet, Voice, clip, limits,
 };
 
 use crate::PdfDoc;
@@ -596,28 +596,64 @@ impl Reader {
             }
         }
         // Instrument names: text left of the staves, for the staff (or brace) beside it.
+        // Accidentals in names ("B♭") may be drawn with the music font.
+        let name_accidentals: Vec<&Glyph> = page
+            .glyphs
+            .iter()
+            .filter(|g| matches!(g.ch, Some('\u{E260}' | '\u{E261}' | '\u{E262}')))
+            .collect();
         let mut name_glyphs: Vec<&&Glyph> = text
             .iter()
+            .chain(name_accidentals.iter())
             .filter(|t| {
                 t.bx1 < x0 - 0.5 * sp
                     && t.cy() >= staves.first().map_or(y0, |s| s.top - 2.0 * sp)
                     && t.cy() <= y1 - 6.0 * sp
             })
             .collect();
-        name_glyphs.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.bx0.total_cmp(&b.bx0)));
+        // Lines first (by baseline), then left to right within a line.
+        name_glyphs.sort_by(|a, b| {
+            if (a.y - b.y).abs() < a.size.max(b.size) * 0.3 {
+                a.bx0.total_cmp(&b.bx0)
+            } else {
+                a.y.total_cmp(&b.y)
+            }
+        });
+        // The glyph before, per name: where it ended and its baseline.
+        let mut before: Vec<Option<(f32, f32)>> = vec![None; sys.names.len()];
         for t in name_glyphs {
             let mut si = staff_of(t.cy());
             if let Some(b) = sys.braces.iter().find(|b| si >= b.0 && si <= b.1) {
                 si = b.0;
             }
-            if let (Some(name), Some(c)) = (sys.names.get_mut(si), t.ch) {
+            let ch = t.ch.map(|c| match c {
+                '\u{E260}' => '♭',
+                '\u{E261}' => '♮',
+                '\u{E262}' => '♯',
+                c => c,
+            });
+            if let (Some(name), Some(c)) = (sys.names.get_mut(si), ch) {
+                let accidental = matches!(c, '♭' | '♯' | '♮');
+                let prev = before.get(si).copied().flatten();
+                // A space between words (a gap), between lines ("Clarinet / in B♭") and between
+                // letters and digits ("Horn 1").
+                let gap =
+                    prev.is_some_and(|(x1, y)| (t.y - y).abs() > t.size * 0.3 || t.bx0 - x1 > t.size * 0.15);
                 if let Some(last) = name.chars().last()
                     && last != ' '
-                    && c.is_alphabetic() != last.is_alphabetic()
+                    && c != ' '
+                    && !accidental
+                    && (gap
+                        || (c.is_alphanumeric()
+                            && last.is_alphanumeric()
+                            && c.is_numeric() != last.is_numeric()))
                 {
                     name.push(' ');
                 }
                 name.push(c);
+                if let Some(slot) = before.get_mut(si) {
+                    *slot = Some((t.bx1, t.y));
+                }
             }
         }
         let _ = first_system;
@@ -823,6 +859,10 @@ impl Reader {
         let mut note_acc: Vec<(f32, f32, i8)> = Vec::new();
         let mut key_acc: Vec<(f32, i32, i8)> = Vec::new(); // x, step letter, sign
         for e in es.iter() {
+            // Signs left of the staff belong to the instrument name ("Trumpet in B♭").
+            if e.g.bx1 < st.x0 {
+                continue;
+            }
             if let Sym::Accidental(a) = e.sym {
                 // A flat's bowl, not the middle of its bounding box, sits on the note's line.
                 let ay = if a < 0 { e.g.by1 - 0.7 * sp } else { e.g.cy() };
@@ -1346,6 +1386,65 @@ impl Reader {
                 }
             }
         }
+        // Transposing instruments: each is printed in its own key. By name ("Trumpet in B♭",
+        // "Alto Sax") or, failing that, by how its key differs from the other staves'; the
+        // score keeps the sounding key.
+        let first_key = |k: usize| {
+            first
+                .and_then(|s| s.measures.first())
+                .and_then(|r| r.get(k))
+                .map_or(KeySig::new(0), |c| c.key)
+        };
+        let by_name: Vec<Option<Transposition>> = score
+            .parts
+            .iter()
+            .map(|p| transposition_by_name(&p.name))
+            .collect();
+        let first_staff_of = |pi: usize| part_of.iter().position(|&(p, _)| p == pi).unwrap_or(0);
+        // The sounding key: told by an instrument known by name, else the key most staves
+        // share (on a tie the lowest staff's, often the piano or bass).
+        let concert = by_name
+            .iter()
+            .enumerate()
+            .find_map(|(pi, t)| {
+                t.map(|t| {
+                    Transposition::new(t.chromatic.saturating_neg(), t.diatonic.saturating_neg())
+                        .written_key(first_key(first_staff_of(pi)))
+                })
+            })
+            .unwrap_or_else(|| {
+                let keys: Vec<KeySig> = (0..n).map(first_key).collect();
+                let count = |k: &KeySig| keys.iter().filter(|o| *o == k).count();
+                keys.iter()
+                    .rev()
+                    .max_by_key(|k| count(k))
+                    .copied()
+                    .unwrap_or(KeySig::new(0))
+            });
+        for (pi, p) in score.parts.iter_mut().enumerate() {
+            let written = first_key(first_staff_of(pi));
+            p.transpose = match by_name.get(pi).copied().flatten() {
+                Some(t) => t,
+                None => transposition_by_keys(concert, written),
+            };
+        }
+        // The keys in the measures came from the top staff: as they sound.
+        if let Some(top) = score.parts.first().map(|p| p.transpose)
+            && !top.is_none()
+        {
+            let back = Transposition::new(top.chromatic.saturating_neg(), top.diatonic.saturating_neg());
+            for m in &mut score.measures {
+                if let Some(k) = m.key {
+                    m.key = Some(back.written_key(k));
+                }
+            }
+        }
+        if let Some(m) = score.measures.first_mut()
+            && m.key.is_none()
+            && concert.fifths != 0
+        {
+            m.key = Some(concert);
+        }
         // Clefs of the first measure are the staves' clefs.
         for (k, c) in first_clefs.iter().enumerate() {
             if let (Some(c), Some(&(pi, ps))) = (c, part_of.get(k))
@@ -1377,6 +1476,76 @@ impl Reader {
             notes,
         }
     }
+}
+
+/// The transposition an instrument name tells: "Trumpet in B♭", "Klarinette in A", "Alto Sax",
+/// "Horn in F", "E-Bass". None for instruments that sound as written (and unknown names).
+fn transposition_by_name(name: &str) -> Option<Transposition> {
+    let n = format!(
+        " {} ",
+        name.to_lowercase().replace('♭', "b").replace(['-', '.'], " ")
+    );
+    let has = |w: &str| n.contains(w);
+    let t = |c: i8, d: i8| Some(Transposition::new(c, d));
+    if has("sax") {
+        return if has("bari") {
+            t(-21, -12)
+        } else if has("tenor") {
+            t(-14, -8)
+        } else if has("sopran") {
+            t(-2, -1)
+        } else if has("alt") {
+            t(-9, -5)
+        } else {
+            None
+        };
+    }
+    let bass_clarinet = has("bass clarinet") || has("bassklarinette");
+    if has(" in bb ") || has(" in b ") || has(" bb ") {
+        return if bass_clarinet { t(-14, -8) } else { t(-2, -1) };
+    }
+    if has(" in a ") && (has("clarinet") || has("klarinette")) {
+        return t(-3, -2);
+    }
+    if has(" in eb ") || has(" in es ") {
+        return if has("horn") { t(-9, -5) } else { t(3, 2) };
+    }
+    if has("flügelhorn") || has("flugelhorn") {
+        return t(-2, -1);
+    }
+    // Horn in F, also the English horn.
+    if has(" in f ") || has("horn") {
+        return t(-7, -4);
+    }
+    if has("bass guitar") || has(" e bass ") || has("bassgitarre") || has("electric bass") {
+        return t(-12, -7);
+    }
+    if has("glockenspiel") {
+        return t(24, 14);
+    }
+    if has("recorder") || has("blockflöte") {
+        return if has("alt") || has("tenor") || has("bass") {
+            None
+        } else {
+            t(12, 7)
+        };
+    }
+    None
+}
+
+/// The transposition of a staff printed in `written` where the music sounds in `concert`: a
+/// B♭ instrument reads two sharps more (sounding a major second lower than written).
+fn transposition_by_keys(concert: KeySig, written: KeySig) -> Transposition {
+    // Within -6..6 fifths; only the usual instruments (in B♭, E♭, F, A, G): any other
+    // difference is more likely a misread key than an instrument.
+    let d = (i32::from(written.fifths) - i32::from(concert.fifths) + 6).rem_euclid(12) - 6;
+    if d == 0 || d.abs() > 3 {
+        return Transposition::NONE;
+    }
+    // Up by d fifths is written; the sound lies that interval lower, within an octave.
+    let chromatic = (7 * d).rem_euclid(12);
+    let diatonic = (4 * d).rem_euclid(7);
+    Transposition::new(-(chromatic as i8), -(diatonic as i8))
 }
 
 fn pitch(d: i32, written: Option<i8>, key: KeySig) -> Pitch {
@@ -1801,4 +1970,41 @@ fn titles(page: &PageContent) -> Titles {
         t.copyright = clip(r.4.trim());
     }
     t
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn instrument_names_tell_the_transposition() {
+        let t = |n: &str| transposition_by_name(n).map(|t| (t.chromatic, t.diatonic));
+        assert_eq!(t("Trumpet in B♭"), Some((-2, -1)));
+        assert_eq!(t("Trompete in B"), Some((-2, -1)));
+        assert_eq!(t("Klarinette in B"), Some((-2, -1)));
+        assert_eq!(t("Clarinet in A"), Some((-3, -2)));
+        assert_eq!(t("Alto Saxophone"), Some((-9, -5)));
+        assert_eq!(t("Tenorsaxofon"), Some((-14, -8)));
+        assert_eq!(t("Horn in F"), Some((-7, -4)));
+        assert_eq!(t("E-Bass"), Some((-12, -7)));
+        assert_eq!(t("Piano"), None);
+        assert_eq!(t("Flute"), None);
+        assert_eq!(t("Chor"), None);
+        assert_eq!(t("Bass"), None);
+    }
+
+    #[test]
+    fn keys_tell_the_transposition() {
+        let t = |c: i32, w: i32| {
+            let t = transposition_by_keys(KeySig::new(c), KeySig::new(w));
+            (t.chromatic, t.diatonic)
+        };
+        assert_eq!(t(-1, 1), (-2, -1), "B♭: two sharps more");
+        assert_eq!(t(-1, 2), (-9, -5), "E♭: three sharps more");
+        assert_eq!(t(-1, 0), (-7, -4), "F: one sharp more");
+        assert_eq!(t(0, -3), (-3, -2), "A: three flats more");
+        assert_eq!(t(0, -1), (-5, -3), "G: one flat more");
+        assert_eq!(t(2, 2), (0, 0));
+        assert_eq!(t(0, 6), (0, 0), "no instrument reads six sharps more");
+    }
 }

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **PDF conversion of transposing instruments**: a trumpet, clarinet, saxophone or horn part is
+  recognised by its name ("Trumpet in B♭", "Klarinette in B", "Alto Sax") or by its own key
+  signature; it keeps its written key, the score sounds in concert key, and the other staves
+  no longer take over its sharps. A ♭ in an instrument name is no longer read as a key
+  signature, and names keep their spaces ("Trompete in B", not "TrompeteinB").
+- **Lyrics after a rest**: the first syllable of a measure that starts with a rest, with its
+  verse number ("2. dass"), gets room after the barline; it no longer runs into the measure
+  before or, at the start of a system, the instrument names.
 - **ScoreArt Reader**: ScoreArt only for reading — opens MuseScore, MusicXML, MIDI and PDF
   files, shows, plays and saves them as PDF, never changes them (the program refuses every
   editing command). Its own downloads (`scoreart-reader-…`), in the browser at `…/reader/` (or

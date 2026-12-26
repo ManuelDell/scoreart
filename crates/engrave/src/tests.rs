@@ -295,3 +295,63 @@ fn overlaps_are_found() {
     s.measures[1].rehearsal_place = None;
     assert!(layout(&s, &Style::default()).collisions.is_empty());
 }
+
+#[test]
+fn a_verse_after_a_rest_keeps_clear_of_the_measure_before() {
+    let piano = instrument("piano").unwrap();
+    let mut s = Score::new("Song", &[piano], TimeSig::default(), KeySig::new(0), 4);
+    let mut p = Pos::default();
+    let note = |st| EventKind::Chord(vec![Note::new(Pitch::new(st, 0, 4))]);
+    for m in 0..4 {
+        if m % 2 == 1 {
+            // A sixteenth rest, then the verse starts with a long word.
+            p = s
+                .overwrite(p, EventKind::Rest, Duration::new(NoteValue::N16th, 0))
+                .unwrap();
+            p = s
+                .overwrite(p, note(Step::G), Duration::new(NoteValue::Eighth, 1))
+                .unwrap();
+            for _ in 0..3 {
+                p = s
+                    .overwrite(p, note(Step::A), Duration::new(NoteValue::Quarter, 0))
+                    .unwrap();
+            }
+        } else {
+            for _ in 0..4 {
+                p = s
+                    .overwrite(p, note(Step::F), Duration::new(NoteValue::Quarter, 0))
+                    .unwrap();
+            }
+        }
+    }
+    let v = &mut s.parts[0].measures[0].staves[0].voices[0];
+    for e in &mut v.events {
+        e.set_lyric(0, Some("la".into()));
+        e.set_lyric(1, Some("li".into()));
+    }
+    for m in [1, 3] {
+        let v = &mut s.parts[0].measures[m].staves[0].voices[0];
+        v.events[1].set_lyric(0, Some("1. Regenbogenfarben".into()));
+        v.events[1].set_lyric(1, Some("2. Sonnenstrahlen".into()));
+        for e in v.events.iter_mut().skip(2) {
+            e.set_lyric(0, Some("la".into()));
+        }
+    }
+    let mut style = Style::default();
+    style.page.first_indent = 0.0;
+    let l = layout(&s, &style);
+    assert!(l.collisions.is_empty(), "{:?}", l.collisions);
+    // Each verse number stays right of its measure's start (the instrument names' column at
+    // the start of a system).
+    for page in &l.pages {
+        for it in &page.items {
+            if let Shape::Text { text, x, .. } = &it.shape
+                && (text == "1." || text == "2.")
+            {
+                let Some(ev) = it.owner else { continue };
+                let b = l.staves.iter().find(|b| b.measure == ev.measure).unwrap();
+                assert!(*x - 1.5 > b.x0, "{text} at {x}, measure starts at {}", b.x0);
+            }
+        }
+    }
+}

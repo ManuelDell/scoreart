@@ -31,7 +31,8 @@ When you open a PDF, ScoreArt asks what to do with it:
   you are working on. Handy for copying music by hand. *View → PDF* shows or hides the panel.
 - **Convert to a score** — ScoreArt reads the music in the PDF and makes an editable score of
   it: instruments, clefs, keys, time signatures, notes and rests, chords, voices, ties, slurs,
-  lyrics, dynamics, the title and the composer. The PDF stays open on the right, so you can
+  lyrics, dynamics, the title and the composer. Transposing instruments ("Trumpet in B♭") keep
+  their own key and sound at concert pitch. The PDF stays open on the right, so you can
   compare. Measures ScoreArt was unsure about are listed at the top of the panel.
 
 Converting works with PDFs that **notation programs wrote** — MuseScore, Sibelius, Finale,
